@@ -1,5 +1,4 @@
 [build]
-  base = "../.."
   command = "pnpm --filter @workspace/image-converter build"
   publish = "artifacts/image-converter/dist/public"
 
