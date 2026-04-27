@@ -1,9 +1,32 @@
+export type SupportedOutputFormat = "image/png" | "image/jpeg" | "image/webp";
+
 export interface ConversionSettings {
-  format: "image/png" | "image/jpeg" | "image/webp";
+  format: SupportedOutputFormat;
   quality: number; // 0 to 100
   resizeEnabled: boolean;
   maxWidth: number;
   maxHeight: number;
+}
+
+export type ToolId =
+  | "convert"
+  | "compress"
+  | "resize"
+  | "jpg-to-png"
+  | "png-to-jpg"
+  | "image-to-webp"
+  | "social-ready"
+  | "thumbnail";
+
+export type OutputFormatMode = "custom" | "original" | "fixed";
+
+export interface ToolConfig {
+  id: ToolId;
+  name: string;
+  formatMode: OutputFormatMode;
+  fixedFormat?: SupportedOutputFormat;
+  showQuality: boolean;
+  showResize: boolean;
 }
 
 export interface ConvertedFile {
@@ -22,6 +45,36 @@ export const formatBytes = (bytes: number, decimals = 2) => {
   const sizes = ["Bytes", "KB", "MB", "GB", "TB", "PB", "EB", "ZB", "YB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
+};
+
+export const getOriginalOutputFormat = (file: File): SupportedOutputFormat | null => {
+  if (file.type === "image/png" || file.type === "image/jpeg" || file.type === "image/webp") {
+    return file.type;
+  }
+
+  return null;
+};
+
+export const resolveConversionSettings = (
+  file: File,
+  settings: ConversionSettings,
+  tool: ToolConfig
+): ConversionSettings => {
+  if (tool.formatMode === "fixed" && tool.fixedFormat) {
+    return {
+      ...settings,
+      format: tool.fixedFormat,
+    };
+  }
+
+  if (tool.formatMode === "original") {
+    return {
+      ...settings,
+      format: getOriginalOutputFormat(file) ?? settings.format,
+    };
+  }
+
+  return settings;
 };
 
 export const convertImage = async (

@@ -47,6 +47,9 @@ export function Dropzone({ onFilesAccepted }: DropzoneProps) {
       );
       if (files.length > 0) onFilesAccepted(files);
     }
+
+    // Reset the input so selecting the same file again still triggers onChange.
+    e.target.value = "";
   }, [onFilesAccepted]);
 
   return (
