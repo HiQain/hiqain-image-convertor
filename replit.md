@@ -4,6 +4,10 @@
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
+## Artifacts
+
+- **image-converter** (`/`) — PixelShift, a privacy-first in-browser image converter (PNG/JPEG/WebP/GIF/BMP → PNG/JPEG/WebP) using Canvas API, with quality slider, resize, and bulk ZIP download.
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
