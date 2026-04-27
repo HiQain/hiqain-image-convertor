@@ -1,0 +1,14 @@
+[build]
+  base = "../.."
+  command = "pnpm --filter @workspace/image-converter build"
+  publish = "artifacts/image-converter/dist/public"
+
+[build.environment]
+  NODE_VERSION = "24"
+  PNPM_VERSION = "10.33.2"
+  BASE_PATH = "/"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
