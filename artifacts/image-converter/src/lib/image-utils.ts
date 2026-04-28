@@ -6,6 +6,7 @@ export interface ConversionSettings {
   resizeEnabled: boolean;
   maxWidth: number;
   maxHeight: number;
+  resizeMode: "contain" | "stretch";
 }
 
 export type ToolId =
@@ -91,13 +92,18 @@ export const convertImage = async (
       let { width, height } = img;
 
       if (settings.resizeEnabled) {
-        const ratio = Math.min(
-          settings.maxWidth / width,
-          settings.maxHeight / height
-        );
-        if (ratio < 1) {
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
+        const targetWidth = Math.max(1, Math.round(settings.maxWidth));
+        const targetHeight = Math.max(1, Math.round(settings.maxHeight));
+
+        if (settings.resizeMode === "stretch") {
+          width = targetWidth;
+          height = targetHeight;
+        } else {
+          const ratio = Math.min(targetWidth / width, targetHeight / height);
+          if (ratio < 1) {
+            width = Math.round(width * ratio);
+            height = Math.round(height * ratio);
+          }
         }
       }
 

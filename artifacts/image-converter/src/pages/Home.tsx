@@ -17,6 +17,8 @@ import {
 import JSZip from "jszip";
 import { Dropzone } from "@/components/Dropzone";
 import { ImageItem } from "@/components/ImageItem";
+import { LanguageSelector } from "@/components/LanguageBar";
+import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -51,6 +53,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: false,
         maxWidth: 1920,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
     case "resize":
       return {
@@ -59,6 +62,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: true,
         maxWidth: 1600,
         maxHeight: 1600,
+        resizeMode: "stretch",
       };
     case "jpg-to-png":
       return {
@@ -67,6 +71,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: false,
         maxWidth: 1920,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
     case "png-to-jpg":
       return {
@@ -75,6 +80,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: false,
         maxWidth: 1920,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
     case "image-to-webp":
       return {
@@ -83,6 +89,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: false,
         maxWidth: 1920,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
     case "social-ready":
       return {
@@ -91,6 +98,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: true,
         maxWidth: 1080,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
     case "thumbnail":
       return {
@@ -99,6 +107,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: true,
         maxWidth: 400,
         maxHeight: 400,
+        resizeMode: "contain",
       };
     case "convert":
     default:
@@ -108,6 +117,7 @@ const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
         resizeEnabled: false,
         maxWidth: 1920,
         maxHeight: 1080,
+        resizeMode: "contain",
       };
   }
 };
@@ -332,7 +342,7 @@ export default function Home() {
   const categories: Array<ToolDefinition["category"]> = ["Most popular", "Convert", "Prepare"];
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.14),transparent_30%),linear-gradient(180deg,#ffffff_0%,#f7f8fc_100%)] text-foreground selection:bg-primary/20 selection:text-primary">
+    <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.14),transparent_30%),linear-gradient(180deg,#ffffff_0%,#f7f8fc_100%)] text-foreground selection:bg-primary/20 selection:text-primary">
       <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-2">
@@ -341,112 +351,17 @@ export default function Home() {
             </div>
             <h1 className="text-xl font-bold tracking-tight">Hiqain Converter</h1>
           </div>
-          <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-green-500"></span>
-            Private Local Processing
-          </div>
+          <LanguageSelector className="h-10 w-24 bg-background/90" />
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-6 py-12">
-        <section className="mb-12 grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <Badge variant="outline" className="mb-4 rounded-full px-4 py-1.5">
-              Hiqain tool gallery for images
-            </Badge>
-            <h2 className="mb-4 max-w-3xl text-4xl font-extrabold tracking-tight md:text-6xl">
-              More tools, one clean workspace, all running in your browser.
-            </h2>
-            <p className="max-w-2xl text-lg text-muted-foreground">
-              Browse a catalog of focused image tools like convert, compress, resize, JPG to PNG, PNG to JPG,
-              WEBP export, square social prep, and thumbnail generation without uploading a single file.
-            </p>
-            <div className="mt-6 flex flex-wrap gap-3 text-sm text-muted-foreground">
-              <Badge variant="secondary" className="rounded-full px-4 py-1.5">8 tools</Badge>
-              <Badge variant="secondary" className="rounded-full px-4 py-1.5">Batch downloads</Badge>
-              <Badge variant="secondary" className="rounded-full px-4 py-1.5">Local-only processing</Badge>
-            </div>
-          </div>
-
-          <div className="rounded-3xl border border-primary/10 bg-white/85 p-6 shadow-xl shadow-indigo-100/50 backdrop-blur">
-            <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary/80">Selected tool</p>
-            <div className="mt-4 flex items-start gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                <ActiveToolIcon className="h-7 w-7" />
-              </div>
-              <div>
-                <h3 className="text-2xl font-bold">{activeTool.name}</h3>
-                <p className="mt-2 text-sm text-muted-foreground">{activeTool.description}</p>
-              </div>
-            </div>
-            <div className="mt-6 flex flex-wrap gap-2">
-              <Badge className="rounded-full bg-primary/10 px-3 py-1 text-primary hover:bg-primary/10">
-                {activeTool.badge}
-              </Badge>
-              <Badge variant="outline" className="rounded-full px-3 py-1">
-                {activeTool.showQuality ? "Quality control" : "Preset quality"}
-              </Badge>
-              <Badge variant="outline" className="rounded-full px-3 py-1">
-                {activeTool.showResize ? "Size controls" : "No resize needed"}
-              </Badge>
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-8">
-          {categories.map((category) => (
-            <div key={category}>
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-xl font-bold">{category}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {TOOL_DEFINITIONS.filter((tool) => tool.category === category).length} tools
-                </p>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {TOOL_DEFINITIONS.filter((tool) => tool.category === category).map((tool) => {
-                  const isActive = tool.id === activeToolId;
-                  const ToolIcon = tool.icon;
-
-                  return (
-                    <button
-                      key={tool.id}
-                      type="button"
-                      onClick={() => handleToolSelect(tool.id)}
-                      className={`group rounded-2xl border p-5 text-left transition-all ${
-                        isActive
-                          ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
-                          : "border-border bg-card hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
-                      }`}
-                    >
-                      <div className="mb-4 flex items-center justify-between">
-                        <div
-                          className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
-                            isActive ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                          }`}
-                        >
-                          <ToolIcon className="h-5 w-5" />
-                        </div>
-                        <Badge variant={isActive ? "default" : "secondary"}>{tool.badge}</Badge>
-                      </div>
-                      <h4 className="text-lg font-semibold">{tool.name}</h4>
-                      <p className="mt-2 text-sm leading-6 text-muted-foreground">{tool.description}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </section>
-
-        <section className="mt-12 rounded-[2rem] border bg-white/75 p-6 shadow-lg shadow-slate-200/60 backdrop-blur md:p-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
+        <section className="rounded-4xl border bg-white/75 p-6 shadow-lg shadow-slate-200/60 backdrop-blur md:p-8">
           <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary/80">Workspace</p>
               <h3 className="mt-2 text-3xl font-bold">{activeTool.name}</h3>
               <p className="mt-2 max-w-2xl text-muted-foreground">{activeTool.description}</p>
-            </div>
-            <div className="rounded-2xl border bg-background/80 px-4 py-3 text-sm text-muted-foreground">
-              Files never leave your device. Download one file or export all as a ZIP.
             </div>
           </div>
 
@@ -557,9 +472,8 @@ export default function Home() {
                                 </Label>
                               </div>
                               <div
-                                className={`flex h-10 items-center gap-2 ${
-                                  !globalSettings.resizeEnabled ? "pointer-events-none opacity-50" : ""
-                                }`}
+                                className={`flex h-10 items-center gap-2 ${!globalSettings.resizeEnabled ? "pointer-events-none opacity-50" : ""
+                                  }`}
                               >
                                 <Input
                                   type="number"
@@ -618,7 +532,52 @@ export default function Home() {
             )}
           </AnimatePresence>
         </section>
+
+        <section className="mt-12 space-y-8">
+          {categories.map((category) => (
+            <div key={category}>
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-xl font-bold">{category}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {TOOL_DEFINITIONS.filter((tool) => tool.category === category).length} tools
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                {TOOL_DEFINITIONS.filter((tool) => tool.category === category).map((tool) => {
+                  const isActive = tool.id === activeToolId;
+                  const ToolIcon = tool.icon;
+
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => handleToolSelect(tool.id)}
+                      className={`group rounded-2xl border p-5 text-left transition-all ${isActive
+                          ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
+                          : "border-border bg-card hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
+                        }`}
+                    >
+                      <div className="mb-4 flex items-center justify-between">
+                        <div
+                          className={`flex h-11 w-11 items-center justify-center rounded-2xl ${isActive ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                            }`}
+                        >
+                          <ToolIcon className="h-5 w-5" />
+                        </div>
+                        <Badge variant={isActive ? "default" : "secondary"}>{tool.badge}</Badge>
+                      </div>
+                      <h4 className="text-lg font-semibold">{tool.name}</h4>
+                      <p className="mt-2 text-sm leading-6 text-muted-foreground">{tool.description}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </section>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }
