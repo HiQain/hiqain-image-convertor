@@ -17,7 +17,6 @@ import {
 import JSZip from "jszip";
 import { Dropzone } from "@/components/Dropzone";
 import { ImageItem } from "@/components/ImageItem";
-import { LanguageSelector } from "@/components/LanguageBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -351,7 +350,6 @@ export default function Home() {
             </div>
             <h1 className="text-xl font-bold tracking-tight">Hiqain Converter</h1>
           </div>
-          <LanguageSelector className="h-10 w-24 bg-background/90" />
         </div>
       </header>
 
