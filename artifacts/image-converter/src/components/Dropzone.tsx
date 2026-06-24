@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { motion } from "framer-motion";
+import { useTheme } from "next-themes";
 import { UploadCloud, ImagePlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,8 @@ export function Dropzone({
   fileFilter,
 }: DropzoneProps) {
   const [isDragActive, setIsDragActive] = useState(false);
+  const { theme } = useTheme();
+  const isDarkTheme = theme !== "light";
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -72,7 +75,9 @@ export function Dropzone({
         "relative group cursor-pointer flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-2xl transition-colors duration-200 ease-in-out",
         isDragActive 
           ? "border-teal-400 bg-teal-500/10"
-          : "border-white/10 bg-slate-950/85 hover:border-teal-400/40 hover:bg-slate-900/85"
+          : isDarkTheme
+            ? "border-white/10 bg-slate-950/85 hover:border-teal-400/40 hover:bg-slate-900/85"
+            : "border-slate-300 bg-slate-100/90 hover:border-teal-400/40 hover:bg-white"
       )}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -92,17 +97,19 @@ export function Dropzone({
           "w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors",
           isDragActive
             ? "bg-teal-500/15 text-teal-300"
-            : "bg-slate-800/90 text-slate-400 group-hover:bg-teal-500/10 group-hover:text-teal-300"
+            : isDarkTheme
+              ? "bg-slate-800/90 text-slate-400 group-hover:bg-teal-500/10 group-hover:text-teal-300"
+              : "bg-white text-slate-500 group-hover:bg-teal-500/10 group-hover:text-teal-700"
         )}>
           {isDragActive ? <UploadCloud className="w-8 h-8" /> : <ImagePlus className="w-8 h-8" />}
         </div>
-        <h3 className="mb-1 text-lg font-semibold text-white">
+        <h3 className={`mb-1 text-lg font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>
           {isDragActive ? "Drop files here" : title}
         </h3>
-        <p className="mb-4 max-w-sm text-sm text-slate-400">
+        <p className={`mb-4 max-w-sm text-sm ${isDarkTheme ? "text-slate-400" : "text-slate-600"}`}>
           {helperText}
         </p>
-        <p className="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-200">
+        <p className={`rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium ${isDarkTheme ? "text-teal-200" : "text-teal-700"}`}>
           Processed locally. No uploads.
         </p>
       </div>

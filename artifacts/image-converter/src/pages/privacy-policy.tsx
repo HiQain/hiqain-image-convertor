@@ -1,8 +1,14 @@
+import { ShieldCheck } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ThemedPageShell } from "@/components/ThemedPageShell";
+import { ThemedPanel } from "@/components/ThemedPanel";
 
 export function PrivacyPolicy() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <ThemedPageShell>
+      <div className="flex min-h-screen flex-col">
+      <PageHeader title="Privacy Policy" icon={ShieldCheck} />
       <main className="flex-1 py-16 md:py-24">
         <div className="container mx-auto max-w-4xl px-4">
           <div className="mb-12">
@@ -12,7 +18,7 @@ export function PrivacyPolicy() {
             </p>
           </div>
 
-          <div className="space-y-8 rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8">
+          <ThemedPanel className="space-y-8">
             <section className="space-y-3">
               <h2 className="text-2xl font-semibold">1. Information We Collect</h2>
               <p className="text-muted-foreground">
@@ -48,10 +54,11 @@ export function PrivacyPolicy() {
                 details before publishing.
               </p>
             </section>
-          </div>
+          </ThemedPanel>
         </div>
       </main>
       <SiteFooter />
-    </div>
+      </div>
+    </ThemedPageShell>
   );
 }

@@ -1,4 +1,8 @@
+import { Newspaper } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ThemedPanel } from "@/components/ThemedPanel";
+import { ThemedPageShell } from "@/components/ThemedPageShell";
 
 type BlogPost = {
   id: string;
@@ -46,7 +50,9 @@ function formatBlogDate(publishedAt: string): string {
 
 export function Blog() {
   return (
-    <div className="flex min-h-screen flex-col">
+    <ThemedPageShell>
+      <div className="flex min-h-screen flex-col">
+      <PageHeader title="Blog" icon={Newspaper} />
       <main className="flex-1 py-16 md:py-24">
         <div className="container mx-auto max-w-5xl px-4">
           <div className="mb-12">
@@ -59,10 +65,7 @@ export function Blog() {
 
           <div className="grid gap-6">
             {BLOG_POSTS.map((post) => (
-              <article
-                key={post.id}
-                className="rounded-2xl border border-border bg-card p-6 shadow-sm md:p-8"
-              >
+              <ThemedPanel key={post.id} className="p-6 md:p-8">
                 {post.imageDataUrl && (
                   <img
                     src={post.imageDataUrl}
@@ -74,12 +77,13 @@ export function Blog() {
                 <h2 className="mb-3 text-2xl font-semibold">{post.title}</h2>
                 <p className="text-muted-foreground">{post.excerpt}</p>
                 <p className="mt-4 text-sm leading-7 text-muted-foreground">{post.content}</p>
-              </article>
+              </ThemedPanel>
             ))}
           </div>
         </div>
       </main>
       <SiteFooter />
-    </div>
+      </div>
+    </ThemedPageShell>
   );
 }

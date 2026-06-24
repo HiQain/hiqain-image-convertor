@@ -1,8 +1,10 @@
 import { Link } from "wouter";
-import { AlertTriangle, ArrowLeft, PhoneCall } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ThemedPageShell } from "@/components/ThemedPageShell";
+import { ThemedPanel } from "@/components/ThemedPanel";
+import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 const SECTIONS = [
   {
@@ -39,28 +41,12 @@ const SECTIONS = [
 
 export default function DisclaimerPage() {
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
-      <header className="border-b bg-card">
-        <div className="container mx-auto flex max-w-6xl flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="shrink-0 rounded-lg bg-primary/10 p-2">
-              <PhoneCall className="h-5 w-5 text-primary" />
-            </div>
-            <h1 className="text-lg font-bold tracking-tight sm:text-xl">Disclaimer</h1>
-          </div>
-          <div>
-            <Link href="/">
-              <Button variant="outline" size="sm" className="w-full sm:w-auto">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Back to Home
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+    <ThemedPageShell>
+      <div className="min-h-screen w-full flex flex-col">
+      <PageHeader title="Disclaimer" icon={AlertTriangle} />
 
       <main className="container mx-auto flex-1 max-w-4xl space-y-6 px-4 py-6 sm:py-8">
-        <Card>
+        <ThemedPanel>
           <CardHeader className="space-y-3">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-5 w-5 text-primary" />
@@ -87,9 +73,10 @@ export default function DisclaimerPage() {
               </p>
             </section>
           </CardContent>
-        </Card>
+        </ThemedPanel>
       </main>
       <SiteFooter />
-    </div>
+      </div>
+    </ThemedPageShell>
   );
 }

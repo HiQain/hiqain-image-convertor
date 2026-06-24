@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "wouter";
-import { ArrowLeft, MessageSquare, PhoneCall } from "lucide-react";
+import { MessageSquare, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ThemedPageShell } from "@/components/ThemedPageShell";
+import { ThemedPanel } from "@/components/ThemedPanel";
+import { CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,27 +40,13 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-background text-foreground flex flex-col">
-      <header className="border-b bg-card">
-        <div className="container mx-auto px-4 h-16 flex items-center gap-3 max-w-6xl">
-          <div className="bg-primary/10 p-2 rounded-lg">
-            <PhoneCall className="h-5 w-5 text-primary" />
-          </div>
-          <h1 className="text-xl font-bold tracking-tight">Contact Us</h1>
-          <div className="ml-auto">
-            <Link href="/">
-              <Button variant="outline" size="sm">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
-                Back to Home
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+    <ThemedPageShell>
+      <div className="min-h-screen w-full flex flex-col">
+      <PageHeader title="Contact Us" icon={PhoneCall} />
 
       <main className="container mx-auto flex-1 max-w-3xl px-4 py-8">
         <div className="grid gap-6">
-          <Card>
+          <ThemedPanel>
             <CardHeader>
               <div className="flex items-center gap-2">
                 <MessageSquare className="h-5 w-5 text-primary" />
@@ -127,10 +115,11 @@ export default function ContactPage() {
                 </Button>
               </form>
             </CardContent>
-          </Card>
+          </ThemedPanel>
         </div>
       </main>
       <SiteFooter/>
-    </div>
+      </div>
+    </ThemedPageShell>
   );
 }

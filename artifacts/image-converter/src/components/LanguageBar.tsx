@@ -1,5 +1,6 @@
 import { Globe } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import {
   Select,
   SelectContent,
@@ -368,11 +369,21 @@ export function LanguageSelector({
 
 export function LanguageBar() {
   const { selectedLanguage, selectLanguage, translatorStatus } = useTranslatorState();
+  const { theme } = useTheme();
+  const isDarkTheme = theme !== "light";
 
   return (
-    <div className="border-t border-white/10 bg-slate-950/70 backdrop-blur-sm">
+    <div
+      className={`border-t backdrop-blur-sm transition-colors ${
+        isDarkTheme ? "border-white/10 bg-slate-950/70" : "border-slate-200 bg-white/70"
+      }`}
+    >
       <div className="container mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5">
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm font-semibold leading-none text-slate-300">
+        <div
+          className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm font-semibold leading-none ${
+            isDarkTheme ? "text-slate-300" : "text-slate-600"
+          }`}
+        >
           {FOOTER_LANGUAGE_OPTIONS.map((language) => {
             const isActive = selectedLanguage === language.code;
 
@@ -382,9 +393,17 @@ export function LanguageBar() {
                 type="button"
                 onClick={() => selectLanguage(language.code)}
                 className={[
-                  "cursor-pointer py-1 transition-colors hover:text-teal-300",
+                  isDarkTheme
+                    ? "cursor-pointer py-1 transition-colors hover:text-teal-300"
+                    : "cursor-pointer py-1 transition-colors hover:text-teal-700",
                   language.italic ? "italic" : "",
-                  isActive ? "text-teal-300" : "text-slate-300",
+                  isActive
+                    ? isDarkTheme
+                      ? "text-teal-300"
+                      : "text-teal-700"
+                    : isDarkTheme
+                      ? "text-slate-300"
+                      : "text-slate-600",
                 ]
                   .filter(Boolean)
                   .join(" ")}

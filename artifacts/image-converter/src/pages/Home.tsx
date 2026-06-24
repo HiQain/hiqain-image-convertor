@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { useTheme } from "next-themes";
 import {
   ArrowRightLeft,
   BadgeCheck,
@@ -31,6 +32,8 @@ import {
   RotateCw,
   ChevronDown,
   Zap,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { Dropzone } from "@/components/Dropzone";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -556,6 +559,17 @@ const categories: ToolCategory[] = [
   "Design & Social",
 ];
 
+const DEFAULT_TOOL_ID: ToolId = "image-compressor";
+
+function getInitialToolId(): ToolId {
+  if (typeof window === "undefined") return DEFAULT_TOOL_ID;
+
+  const requestedTool = new URLSearchParams(window.location.search).get("tool");
+  return TOOL_DEFINITIONS.some((tool) => tool.id === requestedTool)
+    ? (requestedTool as ToolId)
+    : DEFAULT_TOOL_ID;
+}
+
 const CATEGORY_META: Record<
   ToolCategory,
   { icon: React.ComponentType<{ className?: string }>; accentClass: string }
@@ -671,16 +685,32 @@ function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File
 
 function ResultCard({ asset }: { asset: ProcessedAsset }) {
   const isImage = asset.mimeType.startsWith("image/");
+  const { theme } = useTheme();
+  const isDarkTheme = theme !== "light";
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-4 shadow-lg shadow-black/20">
+    <div
+      className={`rounded-3xl border p-4 shadow-lg ${
+        isDarkTheme
+          ? "border-white/10 bg-slate-900/70 shadow-black/20"
+          : "border-slate-200 bg-white/95 shadow-slate-300/40"
+      }`}
+    >
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
-        <div className="flex h-28 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-950/80 md:w-36">
+        <div
+          className={`flex h-28 w-full items-center justify-center overflow-hidden rounded-2xl md:w-36 ${
+            isDarkTheme ? "bg-slate-950/80" : "bg-slate-100"
+          }`}
+        >
           {isImage ? (
             <img src={asset.url} alt={asset.name} className="h-full w-full object-cover" />
           ) : (
-            <div className="text-center text-sm text-slate-300">
-              <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-300">
+            <div className={`text-center text-sm ${isDarkTheme ? "text-slate-300" : "text-slate-600"}`}>
+              <div
+                className={`mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl ${
+                  isDarkTheme ? "bg-teal-500/15 text-teal-300" : "bg-teal-500/15 text-teal-700"
+                }`}
+              >
                 <BadgeCheck className="h-5 w-5" />
               </div>
               Ready
@@ -688,23 +718,23 @@ function ResultCard({ asset }: { asset: ProcessedAsset }) {
           )}
         </div>
         <div className="flex-1">
-          <p className="truncate text-base font-semibold text-white">{asset.name}</p>
-          <div className="mt-2 flex flex-wrap gap-2 text-sm text-slate-300">
-            <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+          <p className={`truncate text-base font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>{asset.name}</p>
+          <div className={`mt-2 flex flex-wrap gap-2 text-sm ${isDarkTheme ? "text-slate-300" : "text-slate-600"}`}>
+            <Badge variant="secondary" className={isDarkTheme ? "bg-slate-800 text-slate-200" : "bg-slate-100 text-slate-700"}>
               {asset.mimeType.replace("image/", "").replace("application/", "").toUpperCase()}
             </Badge>
-            <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+            <Badge variant="secondary" className={isDarkTheme ? "bg-slate-800 text-slate-200" : "bg-slate-100 text-slate-700"}>
               {formatBytes(asset.size)}
             </Badge>
             {asset.originalSize ? (
-              <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-300">
+              <Badge variant="secondary" className={isDarkTheme ? "bg-emerald-500/15 text-emerald-300" : "bg-emerald-500/10 text-emerald-700"}>
                 {asset.size < asset.originalSize
                   ? `Saved ${Math.max(1, Math.round((1 - asset.size / asset.originalSize) * 100))}%`
                   : "Rebuilt"}
               </Badge>
             ) : null}
             {asset.width && asset.height ? (
-              <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+              <Badge variant="secondary" className={isDarkTheme ? "bg-slate-800 text-slate-200" : "bg-slate-100 text-slate-700"}>
                 {asset.width} x {asset.height}
               </Badge>
             ) : null}
@@ -720,38 +750,46 @@ function ResultCard({ asset }: { asset: ProcessedAsset }) {
 }
 
 function ToolSectionTitle({ title, count }: { title: string; count: number }) {
+  const { theme } = useTheme();
+  const isDarkTheme = theme !== "light";
   return (
     <div className="mb-4 flex items-end justify-between">
       <div>
-        <p className="text-xs uppercase tracking-[0.32em] text-teal-300/70">Tool library</p>
-        <h2 className="mt-1 text-xl font-semibold text-white">{title}</h2>
+        <p className={`text-xs uppercase tracking-[0.32em] ${isDarkTheme ? "text-teal-300/70" : "text-teal-700/80"}`}>Tool library</p>
+        <h2 className={`mt-1 text-xl font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>{title}</h2>
       </div>
-      <p className="text-sm text-slate-400">{count} tools</p>
+      <p className={`text-sm ${isDarkTheme ? "text-slate-400" : "text-slate-500"}`}>{count} tools</p>
     </div>
   );
 }
 
 export default function Home() {
-  const [activeToolId, setActiveToolId] = useState<ToolId>("image-compressor");
+  const [activeToolId, setActiveToolId] = useState<ToolId>(() => getInitialToolId());
   const [files, setFiles] = useState<File[]>([]);
   const [results, setResults] = useState<ProcessedAsset[]>([]);
   const [textInput, setTextInput] = useState("");
   const [textResult, setTextResult] = useState("");
-  const [options, setOptions] = useState<WorkspaceOptions>(createDefaultOptions("image-compressor"));
+  const [options, setOptions] = useState<WorkspaceOptions>(() => createDefaultOptions(getInitialToolId()));
   const [isProcessing, setIsProcessing] = useState(false);
   const [palette, setPalette] = useState<PaletteColor[]>([]);
   const [sampledColor, setSampledColor] = useState<{ hex: string; rgb: string } | null>(null);
   const [watermarkImageFile, setWatermarkImageFile] = useState<File | null>(null);
+  const [isThemeReady, setIsThemeReady] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
   const watermarkFileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
 
   const activeTool = useMemo(
     () => TOOL_DEFINITIONS.find((tool) => tool.id === activeToolId) ?? TOOL_DEFINITIONS[0],
     [activeToolId],
   );
   const ToolIcon = activeTool.icon;
+
+  useEffect(() => {
+    setIsThemeReady(true);
+  }, []);
 
   useEffect(() => {
     if (activeToolId !== "social-media-resizer") return;
@@ -802,6 +840,11 @@ export default function Home() {
     setSampledColor(null);
     setWatermarkImageFile(null);
     setOptions(createDefaultOptions(toolId));
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tool", toolId);
+      window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+    }
 
     requestAnimationFrame(() => {
       const workspace = workspaceRef.current;
@@ -986,22 +1029,75 @@ export default function Home() {
     activeToolId === "image-filters" ||
     activeToolId === "image-blur" ||
     activeToolId === "image-resizer";
+  const isDarkTheme = !isThemeReady || theme !== "light";
+  const shellPanelClass = isDarkTheme
+    ? "border-white/10 bg-slate-900/70 shadow-black/30"
+    : "border-slate-200 bg-white/95 shadow-slate-300/35";
+  const controlSurfaceClass = isDarkTheme
+    ? "border-white/10 bg-slate-950 text-slate-100"
+    : "border-slate-200 bg-white text-slate-900";
+  const softSurfaceClass = isDarkTheme
+    ? "border-white/10 bg-slate-950/60"
+    : "border-slate-200 bg-slate-50/95";
+  const primaryActionClass = isDarkTheme
+    ? "w-full gap-2 cursor-pointer border border-teal-400/20 bg-slate-800 py-6 text-base font-semibold text-teal-100 shadow-lg shadow-black/20 hover:bg-slate-700"
+    : "w-full gap-2 cursor-pointer border border-teal-500/30 bg-teal-600 py-6 text-base font-semibold text-white shadow-lg shadow-teal-200/50 hover:bg-teal-700";
+  const titleClass = isDarkTheme ? "text-white" : "text-slate-900";
+  const bodyClass = isDarkTheme ? "text-slate-300" : "text-slate-600";
+  const mutedClass = isDarkTheme ? "text-slate-400" : "text-slate-500";
+  const accentClass = isDarkTheme ? "text-teal-300/70" : "text-teal-700/80";
+  const labelClass = isDarkTheme ? "text-slate-200" : "text-slate-700";
+  const valueClass = isDarkTheme ? "text-sm text-slate-400" : "text-sm text-slate-500";
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(20,184,166,0.18),transparent_26%),linear-gradient(180deg,#030712_0%,#020617_100%)] text-slate-100">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
+    <div
+      className={`min-h-screen transition-colors ${
+        isDarkTheme
+          ? "bg-[radial-gradient(circle_at_top,rgba(20,184,166,0.18),transparent_26%),linear-gradient(180deg,#030712_0%,#020617_100%)] text-slate-100"
+          : "bg-[radial-gradient(circle_at_top,rgba(20,184,166,0.12),transparent_24%),linear-gradient(180deg,#f8fafc_0%,#e2e8f0_100%)] text-slate-900"
+      }`}
+    >
+      <header
+        className={`sticky top-0 z-40 border-b backdrop-blur-xl transition-colors ${
+          isDarkTheme ? "border-white/10 bg-slate-950/70" : "border-slate-200/80 bg-white/80"
+        }`}
+      >
         <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/20 text-teal-300">
+            <div
+              className={`flex h-11 w-11 items-center justify-center rounded-2xl ${
+                isDarkTheme ? "bg-teal-500/20 text-teal-300" : "bg-teal-500/15 text-teal-700"
+              }`}
+            >
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-white">Image Converter</h1>
+              <h1 className={`text-xl font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>Image Converter</h1>
             </div>
           </div>
 
-          <div className="-mx-2 overflow-x-auto px-2 pb-1 xl:mx-0 xl:px-0 xl:pb-0">
-            <Menubar className="h-auto gap-1 rounded-2xl border border-white/10 bg-slate-900/80 p-1.5 shadow-none">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className={`h-11 w-11 rounded-2xl transition-colors ${
+                isDarkTheme
+                  ? "border-white/10 bg-slate-900/80 text-slate-100 hover:bg-slate-800"
+                  : "border-slate-200 bg-white/90 text-slate-700 hover:bg-slate-100"
+              }`}
+              onClick={() => setTheme(isDarkTheme ? "light" : "dark")}
+              aria-label={isDarkTheme ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {isDarkTheme ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </Button>
+
+            <div className="-mx-2 overflow-x-auto px-2 pb-1 xl:mx-0 xl:px-0 xl:pb-0">
+              <Menubar
+                className={`h-auto gap-1 rounded-2xl border p-1.5 shadow-none transition-colors ${
+                  isDarkTheme ? "border-white/10 bg-slate-900/80" : "border-slate-200 bg-white/90"
+                }`}
+              >
               {categories.map((category) => {
                 const categoryTools = TOOL_DEFINITIONS.filter((tool) => tool.category === category);
                 const meta = CATEGORY_META[category];
@@ -1013,15 +1109,25 @@ export default function Home() {
                     <MenubarTrigger
                       className={`gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition ${
                         isActiveCategory
-                          ? "border-teal-400/20 bg-teal-500/10 text-teal-100"
-                          : "border-transparent bg-transparent text-slate-200 hover:bg-slate-800/80 hover:text-white data-[state=open]:bg-slate-800 data-[state=open]:text-white"
+                          ? isDarkTheme
+                            ? "border-teal-400/20 bg-teal-500/10 text-teal-100"
+                            : "border-teal-300/40 bg-teal-500/10 text-teal-700"
+                          : isDarkTheme
+                            ? "border-transparent bg-transparent text-slate-200 hover:bg-slate-800/80 hover:text-white data-[state=open]:bg-slate-800 data-[state=open]:text-white"
+                            : "border-transparent bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-900"
                       }`}
                     >
                       <CategoryIcon className={`h-4 w-4 ${meta.accentClass}`} />
                       <span>{category}</span>
                       <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
                     </MenubarTrigger>
-                    <MenubarContent className="min-w-[21rem] border-white/10 bg-slate-900/95 p-2 text-slate-100 shadow-2xl shadow-black/40 backdrop-blur-xl">
+                    <MenubarContent
+                      className={`min-w-[21rem] p-2 shadow-2xl backdrop-blur-xl transition-colors ${
+                        isDarkTheme
+                          ? "border-white/10 bg-slate-900/95 text-slate-100 shadow-black/40"
+                          : "border-slate-200 bg-white/95 text-slate-900 shadow-slate-300/40"
+                      }`}
+                    >
                       {categoryTools.map((tool) => {
                         const ToolIcon = tool.icon;
                         const isActiveTool = tool.id === activeToolId;
@@ -1031,21 +1137,41 @@ export default function Home() {
                             key={tool.id}
                             onClick={() => resetWorkspace(tool.id)}
                             className={`cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 focus:bg-slate-800 focus:text-white ${
-                              isActiveTool ? "bg-teal-500/10 text-teal-100" : "text-slate-100"
+                              isActiveTool
+                                ? isDarkTheme
+                                  ? "bg-teal-500/10 text-teal-100"
+                                  : "bg-teal-500/10 text-teal-700"
+                                : isDarkTheme
+                                  ? "text-slate-100"
+                                  : "text-slate-900"
                             }`}
                           >
-                            <div
-                              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
-                                isActiveTool ? "bg-teal-500/20 text-teal-300" : "bg-slate-800 text-slate-300"
+                            <ToolIcon
+                              className={`mt-0.5 h-5 w-5 min-w-5 shrink-0 stroke-[2.25] ${
+                                isActiveTool
+                                  ? isDarkTheme
+                                    ? "text-teal-300"
+                                    : "text-teal-700"
+                                  : meta.accentClass
                               }`}
-                            >
-                              <ToolIcon className="h-4 w-4" />
-                            </div>
+                            />
                             <div className="min-w-0">
-                              <p className={`truncate text-sm font-semibold ${isActiveTool ? "text-teal-100" : "text-white"}`}>
+                              <p
+                                className={`truncate text-sm font-semibold ${
+                                  isActiveTool
+                                    ? isDarkTheme
+                                      ? "text-teal-100"
+                                      : "text-teal-700"
+                                    : isDarkTheme
+                                      ? "text-white"
+                                      : "text-slate-900"
+                                }`}
+                              >
                                 {tool.name}
                               </p>
-                              <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-400">{tool.description}</p>
+                              <p className={`mt-1 line-clamp-2 text-xs leading-5 ${isDarkTheme ? "text-slate-400" : "text-slate-500"}`}>
+                                {tool.description}
+                              </p>
                             </div>
                           </MenubarItem>
                         );
@@ -1054,28 +1180,29 @@ export default function Home() {
                   </MenubarMenu>
                 );
               })}
-            </Menubar>
+              </Menubar>
+            </div>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-10">
         <section ref={workspaceRef} className="grid gap-8 lg:grid-cols-[1.3fr_0.9fr]">
-          <div className="rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
-            <div className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-start md:justify-between">
+          <div className={`rounded-[32px] border p-6 shadow-2xl ${shellPanelClass}`}>
+            <div className={`flex flex-col gap-4 border-b pb-6 md:flex-row md:items-start md:justify-between ${isDarkTheme ? "border-white/10" : "border-slate-200"}`}>
               <div className="flex gap-4">
-                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-teal-500/15 text-teal-300">
+                <div className={`flex h-14 w-14 items-center justify-center rounded-3xl ${isDarkTheme ? "bg-teal-500/15 text-teal-300" : "bg-teal-500/15 text-teal-700"}`}>
                   <ToolIcon className="h-6 w-6" />
                 </div>
                 <div>
-                  <p className="text-xs uppercase tracking-[0.28em] text-teal-300/70">{activeTool.category}</p>
-                  <h2 className="mt-2 text-3xl font-semibold text-white">{activeTool.name}</h2>
-                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{activeTool.description}</p>
+                  <p className={`text-xs uppercase tracking-[0.28em] ${accentClass}`}>{activeTool.category}</p>
+                  <h2 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h2>
+                  <p className={`mt-2 max-w-2xl text-sm leading-6 ${bodyClass}`}>{activeTool.description}</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
                 {activeTool.chips.map((chip) => (
-                  <Badge key={chip} className="border border-teal-400/15 bg-teal-500/10 text-teal-200">
+                  <Badge key={chip} className={isDarkTheme ? "border border-teal-400/15 bg-teal-500/10 text-teal-200" : "border border-teal-500/15 bg-teal-500/10 text-teal-700"}>
                     {chip}
                   </Badge>
                 ))}
@@ -1098,7 +1225,7 @@ export default function Home() {
                 />
               ) : (
                 <div className="rounded-[28px] border border-white/10 bg-slate-950/60 p-5">
-                  <Label className="text-slate-200">Paste Base64 or a full Data URL</Label>
+                  <Label className={labelClass}>Paste Base64 or a full Data URL</Label>
                   <Textarea
                     value={textInput}
                     onChange={(event) => setTextInput(event.target.value)}
@@ -1143,18 +1270,18 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex flex-col rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30 lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-hidden">
-            <p className="text-xs uppercase tracking-[0.3em] text-teal-300/70">Controls</p>
-            <h3 className="mt-2 text-2xl font-semibold text-white">Tool settings</h3>
+          <div className={`flex flex-col rounded-[32px] border p-6 shadow-2xl lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-hidden ${shellPanelClass}`}>
+            <p className={`text-xs uppercase tracking-[0.3em] ${accentClass}`}>Controls</p>
+            <h3 className={`mt-2 text-2xl font-semibold ${titleClass}`}>Tool settings</h3>
             <div className="mt-6 space-y-5 lg:flex-1 lg:overflow-y-auto lg:pr-2">
               {showFormatControl ? (
                 <div className="space-y-2">
-                  <Label className="text-slate-200">Output format</Label>
+                  <Label className={labelClass}>Output format</Label>
                   <Select
                     value={options.outputFormat}
                     onValueChange={(value: ImageMimeType) => setOptions((current) => ({ ...current, outputFormat: value }))}
                   >
-                    <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                    <SelectTrigger className={controlSurfaceClass}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1181,8 +1308,8 @@ export default function Home() {
               ].includes(activeToolId) ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-slate-200">Quality</Label>
-                    <span className="text-sm text-slate-400">{options.quality}%</span>
+                    <Label className={labelClass}>Quality</Label>
+                    <span className={valueClass}>{options.quality}%</span>
                   </div>
                   <Slider
                     value={[options.quality]}
@@ -1198,14 +1325,14 @@ export default function Home() {
                 <>
                   {activeToolId === "social-media-resizer" ? (
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Preset</Label>
+                      <Label className={labelClass}>Preset</Label>
                       <Select
                         value={options.socialPreset}
                         onValueChange={(value: WorkspaceOptions["socialPreset"]) =>
                           setOptions((current) => ({ ...current, socialPreset: value }))
                         }
                       >
-                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectTrigger className={controlSurfaceClass}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1219,7 +1346,7 @@ export default function Home() {
                   ) : null}
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Width</Label>
+                      <Label className={labelClass}>Width</Label>
                       <Input
                         type="number"
                         value={options.width}
@@ -1237,11 +1364,11 @@ export default function Home() {
                               ].includes(activeToolId),
                           }))
                         }
-                        className="border-white/10 bg-slate-950 text-slate-100"
+                        className={controlSurfaceClass}
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Height</Label>
+                      <Label className={labelClass}>Height</Label>
                       <Input
                         type="number"
                         value={options.height}
@@ -1259,12 +1386,12 @@ export default function Home() {
                               ].includes(activeToolId),
                           }))
                         }
-                        className="border-white/10 bg-slate-950 text-slate-100"
+                        className={controlSurfaceClass}
                       />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Resize mode</Label>
+                    <Label className={labelClass}>Resize mode</Label>
                     <Select
                       value={options.resizeMode}
                       onValueChange={(value: ResizeMode) =>
@@ -1282,7 +1409,7 @@ export default function Home() {
                         }))
                       }
                     >
-                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                      <SelectTrigger className={controlSurfaceClass}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1304,7 +1431,7 @@ export default function Home() {
                     ["Height %", "cropHeight"],
                   ].map(([label, key]) => (
                     <div key={key} className="space-y-2">
-                      <Label className="text-slate-200">{label}</Label>
+                      <Label className={labelClass}>{label}</Label>
                       <Input
                         type="number"
                         value={options[key as keyof WorkspaceOptions] as number}
@@ -1314,7 +1441,7 @@ export default function Home() {
                             [key]: Number(event.target.value) || 0,
                           }))
                         }
-                        className="border-white/10 bg-slate-950 text-slate-100"
+                        className={controlSurfaceClass}
                       />
                     </div>
                   ))}
@@ -1325,8 +1452,8 @@ export default function Home() {
                 <>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Rotate angle</Label>
-                      <span className="text-sm text-slate-400">{options.rotate}°</span>
+                      <Label className={labelClass}>Rotate angle</Label>
+                      <span className={valueClass}>{options.rotate}°</span>
                     </div>
                     <Slider
                       value={[options.rotate]}
@@ -1336,15 +1463,15 @@ export default function Home() {
                       step={1}
                     />
                   </div>
-                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
-                    <Label className="text-slate-200">Flip horizontally</Label>
+                  <div className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${softSurfaceClass}`}>
+                    <Label className={labelClass}>Flip horizontally</Label>
                     <Switch
                       checked={options.flipX}
                       onCheckedChange={(checked) => setOptions((current) => ({ ...current, flipX: checked }))}
                     />
                   </div>
-                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
-                    <Label className="text-slate-200">Flip vertically</Label>
+                  <div className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${softSurfaceClass}`}>
+                    <Label className={labelClass}>Flip vertically</Label>
                     <Switch
                       checked={options.flipY}
                       onCheckedChange={(checked) => setOptions((current) => ({ ...current, flipY: checked }))}
@@ -1379,7 +1506,7 @@ export default function Home() {
 
                     <TabsContent value="text" className="space-y-4">
                       <div className="space-y-2">
-                        <Label className="text-slate-200">Watermark text</Label>
+                  <Label className={labelClass}>Watermark text</Label>
                         <Input
                           value={options.watermarkText}
                           onChange={(event) =>
@@ -1389,7 +1516,7 @@ export default function Home() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-slate-200">Color</Label>
+                        <Label className={labelClass}>Color</Label>
                         <Input
                           type="color"
                           value={options.watermarkColor}
@@ -1401,7 +1528,7 @@ export default function Home() {
 
                     <TabsContent value="image" className="space-y-4">
                       <div className="space-y-2">
-                        <Label className="text-slate-200">Watermark image</Label>
+                        <Label className={labelClass}>Watermark image</Label>
                         <div className="rounded-2xl border border-dashed border-white/10 bg-slate-950/70 p-4">
                           <input
                             ref={watermarkFileInputRef}
@@ -1448,14 +1575,14 @@ export default function Home() {
                   </Tabs>
 
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Position</Label>
+                    <Label className={labelClass}>Position</Label>
                     <Select
                       value={options.watermarkPosition}
                       onValueChange={(value: WatermarkPosition) =>
                         setOptions((current) => ({ ...current, watermarkPosition: value }))
                       }
                     >
-                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                      <SelectTrigger className={controlSurfaceClass}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1469,8 +1596,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Watermark size</Label>
-                      <span className="text-sm text-slate-400">
+                      <Label className={labelClass}>Watermark size</Label>
+                      <span className={valueClass}>
                         {options.watermarkType === "image" ? `${options.watermarkSize}%` : `${options.watermarkSize}px`}
                       </span>
                     </div>
@@ -1484,8 +1611,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Opacity</Label>
-                      <span className="text-sm text-slate-400">{options.watermarkOpacity}%</span>
+                      <Label className={labelClass}>Opacity</Label>
+                      <span className={valueClass}>{options.watermarkOpacity}%</span>
                     </div>
                     <Slider
                       value={[options.watermarkOpacity]}
@@ -1501,7 +1628,7 @@ export default function Home() {
               {activeToolId === "add-text-image" ? (
                 <>
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Overlay text</Label>
+                    <Label className={labelClass}>Overlay text</Label>
                     <Textarea
                       value={options.textOverlayText}
                       onChange={(event) => setOptions((current) => ({ ...current, textOverlayText: event.target.value }))}
@@ -1512,12 +1639,12 @@ export default function Home() {
                   <div className="rounded-3xl border border-white/10 bg-slate-950/60 p-4 space-y-4">
                     <h4 className="text-lg font-semibold text-white">Font Settings</h4>
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Font family</Label>
+                      <Label className={labelClass}>Font family</Label>
                       <Select
                         value={options.textOverlayFontFamily}
                         onValueChange={(value) => setOptions((current) => ({ ...current, textOverlayFontFamily: value }))}
                       >
-                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectTrigger className={controlSurfaceClass}>
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -1532,8 +1659,8 @@ export default function Home() {
                     </div>
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Label className="text-slate-200">Font size</Label>
-                        <span className="text-sm text-slate-400">{options.textOverlayFontSize}px</span>
+                        <Label className={labelClass}>Font size</Label>
+                        <span className={valueClass}>{options.textOverlayFontSize}px</span>
                       </div>
                       <Slider
                         value={[options.textOverlayFontSize]}
@@ -1545,7 +1672,7 @@ export default function Home() {
                     </div>
                     <div className="grid grid-cols-[auto_1fr] items-end gap-3">
                       <div className="space-y-2">
-                        <Label className="text-slate-200">Color</Label>
+                        <Label className={labelClass}>Color</Label>
                         <Input
                           type="color"
                           value={options.textOverlayColor}
@@ -1584,14 +1711,14 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Position</Label>
+                    <Label className={labelClass}>Position</Label>
                     <Select
                       value={options.textOverlayPosition}
                       onValueChange={(value: WatermarkPosition) =>
                         setOptions((current) => ({ ...current, textOverlayPosition: value }))
                       }
                     >
-                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                      <SelectTrigger className={controlSurfaceClass}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1607,8 +1734,8 @@ export default function Home() {
                     <h4 className="text-lg font-semibold text-white">Effects</h4>
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Label className="text-slate-200">Opacity</Label>
-                        <span className="text-sm text-slate-400">{options.textOverlayOpacity}%</span>
+                        <Label className={labelClass}>Opacity</Label>
+                        <span className={valueClass}>{options.textOverlayOpacity}%</span>
                       </div>
                       <Slider
                         value={[options.textOverlayOpacity]}
@@ -1620,7 +1747,7 @@ export default function Home() {
                     </div>
                     <div className="border-t border-white/10 pt-5 space-y-4">
                       <div className="flex items-center justify-between">
-                        <Label className="text-slate-200">Text shadow</Label>
+                        <Label className={labelClass}>Text shadow</Label>
                         <Switch
                           checked={options.textOverlayShadowEnabled}
                           onCheckedChange={(checked) => setOptions((current) => ({ ...current, textOverlayShadowEnabled: checked }))}
@@ -1635,8 +1762,8 @@ export default function Home() {
                         />
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-slate-200">Blur</Label>
-                            <span className="text-sm text-slate-400">{options.textOverlayShadowBlur}</span>
+                            <Label className={labelClass}>Blur</Label>
+                            <span className={valueClass}>{options.textOverlayShadowBlur}</span>
                           </div>
                           <Slider
                             value={[options.textOverlayShadowBlur]}
@@ -1650,7 +1777,7 @@ export default function Home() {
                     </div>
                     <div className="border-t border-white/10 pt-5 space-y-4">
                       <div className="flex items-center justify-between">
-                        <Label className="text-slate-200">Text outline</Label>
+                        <Label className={labelClass}>Text outline</Label>
                         <Switch
                           checked={options.textOverlayOutlineEnabled}
                           onCheckedChange={(checked) => setOptions((current) => ({ ...current, textOverlayOutlineEnabled: checked }))}
@@ -1665,8 +1792,8 @@ export default function Home() {
                         />
                         <div className="space-y-3">
                           <div className="flex items-center justify-between">
-                            <Label className="text-slate-200">Width</Label>
-                            <span className="text-sm text-slate-400">{options.textOverlayOutlineWidth}</span>
+                            <Label className={labelClass}>Width</Label>
+                            <span className={valueClass}>{options.textOverlayOutlineWidth}</span>
                           </div>
                           <Slider
                             value={[options.textOverlayOutlineWidth]}
@@ -1685,14 +1812,14 @@ export default function Home() {
               {activeToolId === "image-filters" ? (
                 <>
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Filter preset</Label>
+                    <Label className={labelClass}>Filter preset</Label>
                     <Select
                       value={options.filterPreset}
                       onValueChange={(value: WorkspaceOptions["filterPreset"]) =>
                         setOptions((current) => ({ ...current, filterPreset: value }))
                       }
                     >
-                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                      <SelectTrigger className={controlSurfaceClass}>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1708,8 +1835,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Intensity</Label>
-                      <span className="text-sm text-slate-400">{options.filterIntensity}%</span>
+                      <Label className={labelClass}>Intensity</Label>
+                      <span className={valueClass}>{options.filterIntensity}%</span>
                     </div>
                     <Slider
                       value={[options.filterIntensity]}
@@ -1721,8 +1848,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Blur</Label>
-                      <span className="text-sm text-slate-400">{options.blur}px</span>
+                      <Label className={labelClass}>Blur</Label>
+                      <span className={valueClass}>{options.blur}px</span>
                     </div>
                     <Slider
                       value={[options.blur]}
@@ -1734,8 +1861,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Invert</Label>
-                      <span className="text-sm text-slate-400">{options.invertAmount}%</span>
+                      <Label className={labelClass}>Invert</Label>
+                      <span className={valueClass}>{options.invertAmount}%</span>
                     </div>
                     <Slider
                       value={[options.invertAmount]}
@@ -1747,8 +1874,8 @@ export default function Home() {
                   </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <Label className="text-slate-200">Brightness</Label>
-                      <span className="text-sm text-slate-400">{options.brightness}%</span>
+                      <Label className={labelClass}>Brightness</Label>
+                      <span className={valueClass}>{options.brightness}%</span>
                     </div>
                     <Slider
                       value={[options.brightness]}
@@ -1764,8 +1891,8 @@ export default function Home() {
               {activeToolId === "image-blur" ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-slate-200">Blur radius</Label>
-                    <span className="text-sm text-slate-400">{options.blur}px</span>
+                    <Label className={labelClass}>Blur radius</Label>
+                    <span className={valueClass}>{options.blur}px</span>
                   </div>
                   <Slider
                     value={[options.blur]}
@@ -1780,7 +1907,7 @@ export default function Home() {
               {activeToolId === "image-border" ? (
                 <>
                   <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
-                    <Label className="text-slate-200">Enable border</Label>
+                    <Label className={labelClass}>Enable border</Label>
                     <Switch
                       checked={options.borderEnabled}
                       onCheckedChange={(checked) => setOptions((current) => ({ ...current, borderEnabled: checked }))}
@@ -1788,7 +1915,7 @@ export default function Home() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Border size</Label>
+                      <Label className={labelClass}>Border size</Label>
                       <Input
                         type="number"
                         value={options.borderSize}
@@ -1799,7 +1926,7 @@ export default function Home() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Radius</Label>
+                      <Label className={labelClass}>Radius</Label>
                       <Input
                         type="number"
                         value={options.borderRadius}
@@ -1811,7 +1938,7 @@ export default function Home() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Border color</Label>
+                    <Label className={labelClass}>Border color</Label>
                     <Input
                       type="color"
                       value={options.borderColor}
@@ -1825,8 +1952,8 @@ export default function Home() {
               {activeToolId === "remove-background" ? (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <Label className="text-slate-200">Removal threshold</Label>
-                    <span className="text-sm text-slate-400">{options.removeBackgroundThreshold}</span>
+                    <Label className={labelClass}>Removal threshold</Label>
+                    <span className={valueClass}>{options.removeBackgroundThreshold}</span>
                   </div>
                   <Slider
                     value={[options.removeBackgroundThreshold]}
@@ -1842,7 +1969,7 @@ export default function Home() {
 
               {activeToolId === "split-pdf" ? (
                 <div className="space-y-2">
-                  <Label className="text-slate-200">Page ranges</Label>
+                  <Label className={labelClass}>Page ranges</Label>
                   <Input
                     value={options.pdfRanges}
                     onChange={(event) => setOptions((current) => ({ ...current, pdfRanges: event.target.value }))}
@@ -1855,7 +1982,7 @@ export default function Home() {
               <Button
                 onClick={handleProcess}
                 disabled={isProcessing}
-                className="w-full gap-2 cursor-pointer border border-teal-400/20 bg-slate-800 py-6 text-base font-semibold text-teal-100 shadow-lg shadow-black/20 hover:bg-slate-700"
+                className={primaryActionClass}
               >
                 {isProcessing ? "Processing..." : `Run ${activeTool.name}`}
               </Button>
@@ -1863,14 +1990,14 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="mt-10 rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
+        <section className={`mt-10 rounded-[32px] border p-6 shadow-2xl ${shellPanelClass}`}>
           <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-xs uppercase tracking-[0.28em] text-teal-300/70">Results</p>
-              <h3 className="mt-2 text-2xl font-semibold text-white">Processed output</h3>
+              <p className={`text-xs uppercase tracking-[0.28em] ${accentClass}`}>Results</p>
+              <h3 className={`mt-2 text-2xl font-semibold ${titleClass}`}>Processed output</h3>
             </div>
             {results.length > 0 ? (
-              <Button onClick={handleDownloadAll} className="gap-2 bg-slate-100 text-slate-950 hover:bg-white">
+              <Button onClick={handleDownloadAll} className={isDarkTheme ? "gap-2 bg-slate-100 text-slate-950 hover:bg-white" : "gap-2 bg-slate-900 text-white hover:bg-slate-800"}>
                 <Download className="h-4 w-4" />
                 {results.length > 1 ? "Download all" : "Download file"}
               </Button>
@@ -1941,7 +2068,7 @@ export default function Home() {
               ))}
             </div>
           ) : !textResult && activeToolId !== "color-picker" ? (
-            <div className="rounded-[28px] border border-dashed border-white/10 bg-slate-950/50 p-10 text-center text-slate-400">
+            <div className={`rounded-[28px] border border-dashed p-10 text-center ${isDarkTheme ? "border-white/10 bg-slate-950/50 text-slate-400" : "border-slate-300 bg-white/70 text-slate-500"}`}>
               Run a tool and the output will appear here.
             </div>
           ) : null}
@@ -1966,28 +2093,38 @@ export default function Home() {
                         className={`rounded-[28px] border p-5 text-left transition ${
                           isActive
                             ? "border-teal-400/40 bg-teal-500/10 shadow-lg shadow-teal-500/10"
-                            : "border-white/10 bg-slate-900/60 hover:border-teal-300/25 hover:bg-slate-900/90"
+                            : isDarkTheme
+                              ? "border-white/10 bg-slate-900/60 hover:border-teal-300/25 hover:bg-slate-900/90"
+                              : "border-slate-200 bg-white/92 shadow-sm shadow-slate-200/60 hover:border-teal-300/30 hover:bg-white"
                         }`}
                       >
                         <div className="mb-5 flex items-start justify-between">
                           <div
                             className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
-                              isActive ? "bg-teal-500/20 text-teal-300" : "bg-slate-800 text-slate-200"
+                              isActive
+                                ? isDarkTheme
+                                  ? "bg-teal-500/20 text-teal-300"
+                                  : "bg-teal-500/15 text-teal-700"
+                                : isDarkTheme
+                                  ? "bg-slate-800 text-slate-200"
+                                  : "bg-slate-100 text-slate-600"
                             }`}
                           >
                             <Icon className="h-5 w-5" />
                           </div>
-                          <Badge className="border border-white/10 bg-slate-800 text-slate-200">{tool.category}</Badge>
+                          <Badge className={isDarkTheme ? "border border-white/10 bg-slate-800 text-slate-200" : "border border-slate-200 bg-slate-100 text-slate-700"}>
+                            {tool.category}
+                          </Badge>
                         </div>
-                        <h4 className={`text-lg font-semibold ${isActive ? "text-teal-200" : "text-white"}`}>
+                        <h4 className={`text-lg font-semibold ${isActive ? (isDarkTheme ? "text-teal-200" : "text-teal-700") : titleClass}`}>
                           {tool.name}
                         </h4>
-                        <p className="mt-2 text-sm leading-6 text-slate-400">{tool.description}</p>
+                        <p className={`mt-2 text-sm leading-6 ${mutedClass}`}>{tool.description}</p>
                         <div className="mt-4 flex flex-wrap gap-2">
                           {tool.chips.slice(0, 3).map((chip) => (
                             <span
                               key={chip}
-                              className="rounded-full border border-teal-400/10 bg-teal-500/10 px-2.5 py-1 text-xs text-teal-200"
+                              className={isDarkTheme ? "rounded-full border border-teal-400/10 bg-teal-500/10 px-2.5 py-1 text-xs text-teal-200" : "rounded-full border border-teal-500/10 bg-teal-500/10 px-2.5 py-1 text-xs text-teal-700"}
                             >
                               {chip}
                             </span>
