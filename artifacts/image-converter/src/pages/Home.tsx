@@ -42,6 +42,7 @@ import { Menubar, MenubarContent, MenubarItem, MenubarMenu, MenubarTrigger } fro
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -121,6 +122,8 @@ type WorkspaceOptions = {
   filterPreset: "none" | "grayscale" | "sepia" | "invert" | "contrast" | "warm" | "cool";
   filterIntensity: number;
   blur: number;
+  invertAmount: number;
+  brightness: number;
   borderEnabled: boolean;
   borderSize: number;
   borderColor: string;
@@ -128,10 +131,21 @@ type WorkspaceOptions = {
   textOverlayText: string;
   textOverlayColor: string;
   textOverlayFontSize: number;
+  textOverlayFontFamily: string;
+  textOverlayFontWeight: "normal" | "bold";
+  textOverlayFontStyle: "normal" | "italic";
+  textOverlayOpacity: number;
+  textOverlayPosition: WatermarkPosition;
   textOverlayX: number;
   textOverlayY: number;
-  textOverlayBackground: string;
+  textOverlayShadowEnabled: boolean;
+  textOverlayShadowColor: string;
+  textOverlayShadowBlur: number;
+  textOverlayOutlineEnabled: boolean;
+  textOverlayOutlineColor: string;
+  textOverlayOutlineWidth: number;
   watermarkText: string;
+  watermarkType: "text" | "image";
   watermarkOpacity: number;
   watermarkPosition: WatermarkPosition;
   watermarkColor: string;
@@ -442,6 +456,8 @@ const DEFAULT_OPTIONS: WorkspaceOptions = {
   filterPreset: "none",
   filterIntensity: 45,
   blur: 0,
+  invertAmount: 0,
+  brightness: 100,
   borderEnabled: false,
   borderSize: 24,
   borderColor: "#14b8a6",
@@ -449,10 +465,21 @@ const DEFAULT_OPTIONS: WorkspaceOptions = {
   textOverlayText: "Launch ready",
   textOverlayColor: "#ffffff",
   textOverlayFontSize: 52,
+  textOverlayFontFamily: "Arial",
+  textOverlayFontWeight: "bold",
+  textOverlayFontStyle: "normal",
+  textOverlayOpacity: 100,
+  textOverlayPosition: "center",
   textOverlayX: 50,
   textOverlayY: 50,
-  textOverlayBackground: "rgba(15,23,42,0.72)",
+  textOverlayShadowEnabled: false,
+  textOverlayShadowColor: "#000000",
+  textOverlayShadowBlur: 20,
+  textOverlayOutlineEnabled: false,
+  textOverlayOutlineColor: "#000000",
+  textOverlayOutlineWidth: 3,
   watermarkText: "hiqain.com",
+  watermarkType: "text",
   watermarkOpacity: 42,
   watermarkPosition: "bottom-right",
   watermarkColor: "#ffffff",
@@ -492,7 +519,7 @@ const createDefaultOptions = (toolId: ToolId): WorkspaceOptions => {
     case "image-border":
       return { ...DEFAULT_OPTIONS, outputFormat: "image/png", borderEnabled: true };
     case "remove-background":
-      return { ...DEFAULT_OPTIONS, outputFormat: "image/png" };
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", removeBackgroundThreshold: 72 };
     case "pdf-compress":
       return { ...DEFAULT_OPTIONS, quality: 62 };
     case "pdf-to-image":
@@ -541,19 +568,7 @@ const CATEGORY_META: Record<
   "Design & Social": { icon: Rows3, accentClass: "text-fuchsia-300" },
 };
 
-function resolveOutputFormat(toolId: ToolId, file: File, options: WorkspaceOptions): ImageMimeType {
-  if (toolId === "image-compressor" || toolId === "batch-compress-images") {
-    if (
-      file.type === "image/png" ||
-      file.type === "image/jpeg" ||
-      file.type === "image/webp" ||
-      file.type === "image/avif"
-    ) {
-      return file.type as ImageMimeType;
-    }
-    return "image/webp";
-  }
-
+function resolveOutputFormat(toolId: ToolId, options: WorkspaceOptions): ImageMimeType {
   if (toolId === "svg-to-png") return "image/png";
   if (toolId === "webp-converter") return "image/webp";
   if (toolId === "avif-converter") return "image/avif";
@@ -562,21 +577,24 @@ function resolveOutputFormat(toolId: ToolId, file: File, options: WorkspaceOptio
 }
 
 function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File) {
+  const shouldResize =
+    toolId === "image-converter" ||
+    toolId === "image-resizer" ||
+    toolId === "social-media-resizer" ||
+    toolId === "svg-to-png" ||
+    options.resizeEnabled;
+
   return {
-    format: resolveOutputFormat(toolId, file, options),
+    format: resolveOutputFormat(toolId, options),
     quality: options.quality,
-    resize:
-      toolId === "image-resizer" ||
-      toolId === "social-media-resizer" ||
-      toolId === "svg-to-png" ||
-      options.resizeEnabled
-        ? {
-            enabled: true,
-            width: options.width,
-            height: options.height,
-            mode: options.resizeMode,
-          }
-        : { enabled: false, width: options.width, height: options.height, mode: options.resizeMode },
+    resize: shouldResize
+      ? {
+          enabled: true,
+          width: options.width,
+          height: options.height,
+          mode: options.resizeMode,
+        }
+      : { enabled: false, width: options.width, height: options.height, mode: options.resizeMode },
     crop: {
       enabled: toolId === "image-cropper" || options.cropEnabled,
       x: options.cropX,
@@ -589,7 +607,9 @@ function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File
     flipY: toolId === "image-rotate-flip" ? options.flipY : false,
     filterPreset: toolId === "image-filters" ? options.filterPreset : "none",
     filterIntensity: toolId === "image-filters" ? options.filterIntensity : 0,
-    blur: toolId === "image-blur" ? options.blur : 0,
+    blur: toolId === "image-blur" || toolId === "image-filters" ? options.blur : 0,
+    invertAmount: toolId === "image-filters" ? options.invertAmount : 0,
+    brightness: toolId === "image-filters" ? options.brightness : 100,
     border:
       toolId === "image-border"
         ? {
@@ -606,16 +626,33 @@ function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File
             text: options.textOverlayText,
             color: options.textOverlayColor,
             fontSize: options.textOverlayFontSize,
+            fontFamily: options.textOverlayFontFamily,
+            fontWeight: options.textOverlayFontWeight,
+            fontStyle: options.textOverlayFontStyle,
+            opacity: options.textOverlayOpacity,
+            position: options.textOverlayPosition,
             x: options.textOverlayX,
             y: options.textOverlayY,
-            background: options.textOverlayBackground,
+            background: "transparent",
+            shadow: {
+              enabled: options.textOverlayShadowEnabled,
+              color: options.textOverlayShadowColor,
+              blur: options.textOverlayShadowBlur,
+            },
+            outline: {
+              enabled: options.textOverlayOutlineEnabled,
+              color: options.textOverlayOutlineColor,
+              width: options.textOverlayOutlineWidth,
+            },
           }
         : undefined,
     watermark:
       toolId === "image-watermark"
         ? {
             enabled: true,
+            type: options.watermarkType,
             text: options.watermarkText,
+            imageFile: undefined,
             opacity: options.watermarkOpacity,
             position: options.watermarkPosition,
             color: options.watermarkColor,
@@ -704,8 +741,10 @@ export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [palette, setPalette] = useState<PaletteColor[]>([]);
   const [sampledColor, setSampledColor] = useState<{ hex: string; rgb: string } | null>(null);
+  const [watermarkImageFile, setWatermarkImageFile] = useState<File | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const workspaceRef = useRef<HTMLElement | null>(null);
+  const watermarkFileInputRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
 
   const activeTool = useMemo(
@@ -761,6 +800,7 @@ export default function Home() {
     setTextResult("");
     setPalette([]);
     setSampledColor(null);
+    setWatermarkImageFile(null);
     setOptions(createDefaultOptions(toolId));
 
     requestAnimationFrame(() => {
@@ -797,8 +837,28 @@ export default function Home() {
         case "remove-background":
         case "social-media-resizer": {
           if (files.length === 0) throw new Error("Upload at least one image first");
+          if (activeToolId === "image-watermark" && options.watermarkType === "image" && !watermarkImageFile) {
+            throw new Error("Upload a watermark image first");
+          }
           const processed = await Promise.all(
-            files.map((file) => processImageFile(file, buildImageOptions(activeToolId, options, file))),
+            files.map((file) =>
+              processImageFile(file, {
+                ...buildImageOptions(activeToolId, options, file),
+                watermark:
+                  activeToolId === "image-watermark"
+                    ? {
+                        enabled: true,
+                        type: options.watermarkType,
+                        text: options.watermarkText,
+                        imageFile: options.watermarkType === "image" ? watermarkImageFile ?? undefined : undefined,
+                        opacity: options.watermarkOpacity,
+                        position: options.watermarkPosition,
+                        color: options.watermarkColor,
+                        size: options.watermarkSize,
+                      }
+                    : buildImageOptions(activeToolId, options, file).watermark,
+              }),
+            ),
           );
           setResults(processed);
           break;
@@ -919,6 +979,8 @@ export default function Home() {
 
   const showDropzone = activeToolId !== "base64-to-image";
   const showFormatControl =
+    activeToolId === "image-compressor" ||
+    activeToolId === "batch-compress-images" ||
     activeToolId === "image-converter" ||
     activeToolId === "pdf-to-image" ||
     activeToolId === "image-filters" ||
@@ -1081,10 +1143,10 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
+          <div className="flex flex-col rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30 lg:sticky lg:top-28 lg:max-h-[calc(100vh-8rem)] lg:overflow-hidden">
             <p className="text-xs uppercase tracking-[0.3em] text-teal-300/70">Controls</p>
             <h3 className="mt-2 text-2xl font-semibold text-white">Tool settings</h3>
-            <div className="mt-6 space-y-5">
+            <div className="mt-6 space-y-5 lg:flex-1 lg:overflow-y-auto lg:pr-2">
               {showFormatControl ? (
                 <div className="space-y-2">
                   <Label className="text-slate-200">Output format</Label>
@@ -1162,7 +1224,18 @@ export default function Home() {
                         type="number"
                         value={options.width}
                         onChange={(event) =>
-                          setOptions((current) => ({ ...current, width: Number(event.target.value) || 1 }))
+                          setOptions((current) => ({
+                            ...current,
+                            width: Number(event.target.value) || 1,
+                            resizeEnabled:
+                              current.resizeEnabled ||
+                              [
+                                "image-converter",
+                                "image-resizer",
+                                "svg-to-png",
+                                "social-media-resizer",
+                              ].includes(activeToolId),
+                          }))
                         }
                         className="border-white/10 bg-slate-950 text-slate-100"
                       />
@@ -1173,7 +1246,18 @@ export default function Home() {
                         type="number"
                         value={options.height}
                         onChange={(event) =>
-                          setOptions((current) => ({ ...current, height: Number(event.target.value) || 1 }))
+                          setOptions((current) => ({
+                            ...current,
+                            height: Number(event.target.value) || 1,
+                            resizeEnabled:
+                              current.resizeEnabled ||
+                              [
+                                "image-converter",
+                                "image-resizer",
+                                "svg-to-png",
+                                "social-media-resizer",
+                              ].includes(activeToolId),
+                          }))
                         }
                         className="border-white/10 bg-slate-950 text-slate-100"
                       />
@@ -1183,7 +1267,20 @@ export default function Home() {
                     <Label className="text-slate-200">Resize mode</Label>
                     <Select
                       value={options.resizeMode}
-                      onValueChange={(value: ResizeMode) => setOptions((current) => ({ ...current, resizeMode: value }))}
+                      onValueChange={(value: ResizeMode) =>
+                        setOptions((current) => ({
+                          ...current,
+                          resizeMode: value,
+                          resizeEnabled:
+                            current.resizeEnabled ||
+                            [
+                              "image-converter",
+                              "image-resizer",
+                              "svg-to-png",
+                              "social-media-resizer",
+                            ].includes(activeToolId),
+                        }))
+                      }
                     >
                       <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
                         <SelectValue />
@@ -1258,44 +1355,145 @@ export default function Home() {
 
               {activeToolId === "image-watermark" ? (
                 <>
+                  <Tabs
+                    value={options.watermarkType}
+                    onValueChange={(value) =>
+                      setOptions((current) => ({ ...current, watermarkType: value as WorkspaceOptions["watermarkType"] }))
+                    }
+                    className="space-y-4"
+                  >
+                    <TabsList className="grid w-full grid-cols-2 rounded-2xl border border-white/10 bg-slate-950 p-1">
+                      <TabsTrigger
+                        value="text"
+                        className="rounded-xl text-slate-300 data-[state=active]:bg-teal-500 data-[state=active]:text-slate-950"
+                      >
+                        Text watermark
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="image"
+                        className="rounded-xl text-slate-300 data-[state=active]:bg-teal-500 data-[state=active]:text-slate-950"
+                      >
+                        Image watermark
+                      </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="text" className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-slate-200">Watermark text</Label>
+                        <Input
+                          value={options.watermarkText}
+                          onChange={(event) =>
+                            setOptions((current) => ({ ...current, watermarkText: event.target.value }))
+                          }
+                          className="border-white/10 bg-slate-950 text-slate-100"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-slate-200">Color</Label>
+                        <Input
+                          type="color"
+                          value={options.watermarkColor}
+                          onChange={(event) => setOptions((current) => ({ ...current, watermarkColor: event.target.value }))}
+                          className="h-11 border-white/10 bg-slate-950 p-1"
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="image" className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="text-slate-200">Watermark image</Label>
+                        <div className="rounded-2xl border border-dashed border-white/10 bg-slate-950/70 p-4">
+                          <input
+                            ref={watermarkFileInputRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp,image/svg+xml,image/avif"
+                            className="hidden"
+                            onChange={(event) => {
+                              const selectedFile = event.target.files?.[0] ?? null;
+                              setWatermarkImageFile(selectedFile);
+                              event.target.value = "";
+                            }}
+                          />
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="justify-center border-white/10 bg-slate-900 text-slate-100 hover:bg-slate-800"
+                              onClick={() => watermarkFileInputRef.current?.click()}
+                            >
+                              Choose watermark image
+                            </Button>
+                            <p className="min-w-0 text-sm text-slate-400">
+                              <span className="block truncate">
+                                {watermarkImageFile ? watermarkImageFile.name : "No file chosen"}
+                              </span>
+                            </p>
+                          </div>
+                          <p className="mt-3 text-sm text-slate-400">
+                            PNG, JPG, WebP, SVG, and AVIF are supported.
+                          </p>
+                          {watermarkImageFile ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className="mt-3 h-auto px-0 text-sm text-slate-300 hover:bg-transparent hover:text-white"
+                              onClick={() => setWatermarkImageFile(null)}
+                            >
+                              Remove watermark image
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+                    </TabsContent>
+                  </Tabs>
+
                   <div className="space-y-2">
-                    <Label className="text-slate-200">Watermark text</Label>
-                    <Input
-                      value={options.watermarkText}
-                      onChange={(event) => setOptions((current) => ({ ...current, watermarkText: event.target.value }))}
-                      className="border-white/10 bg-slate-950 text-slate-100"
+                    <Label className="text-slate-200">Position</Label>
+                    <Select
+                      value={options.watermarkPosition}
+                      onValueChange={(value: WatermarkPosition) =>
+                        setOptions((current) => ({ ...current, watermarkPosition: value }))
+                      }
+                    >
+                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="top-left">Top left</SelectItem>
+                        <SelectItem value="top-right">Top right</SelectItem>
+                        <SelectItem value="center">Center</SelectItem>
+                        <SelectItem value="bottom-left">Bottom left</SelectItem>
+                        <SelectItem value="bottom-right">Bottom right</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Watermark size</Label>
+                      <span className="text-sm text-slate-400">
+                        {options.watermarkType === "image" ? `${options.watermarkSize}%` : `${options.watermarkSize}px`}
+                      </span>
+                    </div>
+                    <Slider
+                      value={[options.watermarkSize]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, watermarkSize: value }))}
+                      min={options.watermarkType === "image" ? 5 : 12}
+                      max={options.watermarkType === "image" ? 100 : 1200}
+                      step={1}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-2">
-                      <Label className="text-slate-200">Position</Label>
-                      <Select
-                        value={options.watermarkPosition}
-                        onValueChange={(value: WatermarkPosition) =>
-                          setOptions((current) => ({ ...current, watermarkPosition: value }))
-                        }
-                      >
-                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="top-left">Top left</SelectItem>
-                          <SelectItem value="top-right">Top right</SelectItem>
-                          <SelectItem value="center">Center</SelectItem>
-                          <SelectItem value="bottom-left">Bottom left</SelectItem>
-                          <SelectItem value="bottom-right">Bottom right</SelectItem>
-                        </SelectContent>
-                      </Select>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Opacity</Label>
+                      <span className="text-sm text-slate-400">{options.watermarkOpacity}%</span>
                     </div>
-                    <div className="space-y-2">
-                      <Label className="text-slate-200">Color</Label>
-                      <Input
-                        type="color"
-                        value={options.watermarkColor}
-                        onChange={(event) => setOptions((current) => ({ ...current, watermarkColor: event.target.value }))}
-                        className="h-11 border-white/10 bg-slate-950 p-1"
-                      />
-                    </div>
+                    <Slider
+                      value={[options.watermarkOpacity]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, watermarkOpacity: value }))}
+                      min={0}
+                      max={100}
+                      step={1}
+                    />
                   </div>
                 </>
               ) : null}
@@ -1311,25 +1509,174 @@ export default function Home() {
                       rows={4}
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-3xl border border-white/10 bg-slate-950/60 p-4 space-y-4">
+                    <h4 className="text-lg font-semibold text-white">Font Settings</h4>
                     <div className="space-y-2">
-                      <Label className="text-slate-200">Text color</Label>
-                      <Input
-                        type="color"
-                        value={options.textOverlayColor}
-                        onChange={(event) => setOptions((current) => ({ ...current, textOverlayColor: event.target.value }))}
-                        className="h-11 border-white/10 bg-slate-950 p-1"
+                      <Label className="text-slate-200">Font family</Label>
+                      <Select
+                        value={options.textOverlayFontFamily}
+                        onValueChange={(value) => setOptions((current) => ({ ...current, textOverlayFontFamily: value }))}
+                      >
+                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Arial">Arial</SelectItem>
+                          <SelectItem value="Georgia">Georgia</SelectItem>
+                          <SelectItem value="Times New Roman">Times New Roman</SelectItem>
+                          <SelectItem value="Verdana">Verdana</SelectItem>
+                          <SelectItem value="Trebuchet MS">Trebuchet MS</SelectItem>
+                          <SelectItem value="Courier New">Courier New</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-slate-200">Font size</Label>
+                        <span className="text-sm text-slate-400">{options.textOverlayFontSize}px</span>
+                      </div>
+                      <Slider
+                        value={[options.textOverlayFontSize]}
+                        onValueChange={([value]) => setOptions((current) => ({ ...current, textOverlayFontSize: value }))}
+                        min={12}
+                        max={1200}
+                        step={1}
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label className="text-slate-200">Background</Label>
-                      <Input
-                        value={options.textOverlayBackground}
-                        onChange={(event) =>
-                          setOptions((current) => ({ ...current, textOverlayBackground: event.target.value }))
-                        }
-                        className="border-white/10 bg-slate-950 text-slate-100"
+                    <div className="grid grid-cols-[auto_1fr] items-end gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-slate-200">Color</Label>
+                        <Input
+                          type="color"
+                          value={options.textOverlayColor}
+                          onChange={(event) => setOptions((current) => ({ ...current, textOverlayColor: event.target.value }))}
+                          className="h-11 w-16 border-white/10 bg-slate-950 p-1"
+                        />
+                      </div>
+                      <div className="flex gap-3">
+                        <Button
+                          type="button"
+                          variant={options.textOverlayFontWeight === "bold" ? "default" : "outline"}
+                          className="min-w-12 border-white/10"
+                          onClick={() =>
+                            setOptions((current) => ({
+                              ...current,
+                              textOverlayFontWeight: current.textOverlayFontWeight === "bold" ? "normal" : "bold",
+                            }))
+                          }
+                        >
+                          B
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={options.textOverlayFontStyle === "italic" ? "default" : "outline"}
+                          className="min-w-12 border-white/10 italic"
+                          onClick={() =>
+                            setOptions((current) => ({
+                              ...current,
+                              textOverlayFontStyle: current.textOverlayFontStyle === "italic" ? "normal" : "italic",
+                            }))
+                          }
+                        >
+                          I
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Position</Label>
+                    <Select
+                      value={options.textOverlayPosition}
+                      onValueChange={(value: WatermarkPosition) =>
+                        setOptions((current) => ({ ...current, textOverlayPosition: value }))
+                      }
+                    >
+                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="top-left">Top left</SelectItem>
+                        <SelectItem value="top-right">Top right</SelectItem>
+                        <SelectItem value="center">Center</SelectItem>
+                        <SelectItem value="bottom-left">Bottom left</SelectItem>
+                        <SelectItem value="bottom-right">Bottom right</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="rounded-3xl border border-white/10 bg-slate-950/60 p-4 space-y-5">
+                    <h4 className="text-lg font-semibold text-white">Effects</h4>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-slate-200">Opacity</Label>
+                        <span className="text-sm text-slate-400">{options.textOverlayOpacity}%</span>
+                      </div>
+                      <Slider
+                        value={[options.textOverlayOpacity]}
+                        onValueChange={([value]) => setOptions((current) => ({ ...current, textOverlayOpacity: value }))}
+                        min={0}
+                        max={100}
+                        step={1}
                       />
+                    </div>
+                    <div className="border-t border-white/10 pt-5 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-slate-200">Text shadow</Label>
+                        <Switch
+                          checked={options.textOverlayShadowEnabled}
+                          onCheckedChange={(checked) => setOptions((current) => ({ ...current, textOverlayShadowEnabled: checked }))}
+                        />
+                      </div>
+                      <div className="grid grid-cols-[auto_1fr] items-end gap-3">
+                        <Input
+                          type="color"
+                          value={options.textOverlayShadowColor}
+                          onChange={(event) => setOptions((current) => ({ ...current, textOverlayShadowColor: event.target.value }))}
+                          className="h-11 w-16 border-white/10 bg-slate-950 p-1"
+                        />
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-slate-200">Blur</Label>
+                            <span className="text-sm text-slate-400">{options.textOverlayShadowBlur}</span>
+                          </div>
+                          <Slider
+                            value={[options.textOverlayShadowBlur]}
+                            onValueChange={([value]) => setOptions((current) => ({ ...current, textOverlayShadowBlur: value }))}
+                            min={0}
+                            max={50}
+                            step={1}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    <div className="border-t border-white/10 pt-5 space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-slate-200">Text outline</Label>
+                        <Switch
+                          checked={options.textOverlayOutlineEnabled}
+                          onCheckedChange={(checked) => setOptions((current) => ({ ...current, textOverlayOutlineEnabled: checked }))}
+                        />
+                      </div>
+                      <div className="grid grid-cols-[auto_1fr] items-end gap-3">
+                        <Input
+                          type="color"
+                          value={options.textOverlayOutlineColor}
+                          onChange={(event) => setOptions((current) => ({ ...current, textOverlayOutlineColor: event.target.value }))}
+                          className="h-11 w-16 border-white/10 bg-slate-950 p-1"
+                        />
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-slate-200">Width</Label>
+                            <span className="text-sm text-slate-400">{options.textOverlayOutlineWidth}</span>
+                          </div>
+                          <Slider
+                            value={[options.textOverlayOutlineWidth]}
+                            onValueChange={([value]) => setOptions((current) => ({ ...current, textOverlayOutlineWidth: value }))}
+                            min={1}
+                            max={20}
+                            step={1}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </>
@@ -1369,6 +1716,45 @@ export default function Home() {
                       onValueChange={([value]) => setOptions((current) => ({ ...current, filterIntensity: value }))}
                       min={0}
                       max={100}
+                      step={1}
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Blur</Label>
+                      <span className="text-sm text-slate-400">{options.blur}px</span>
+                    </div>
+                    <Slider
+                      value={[options.blur]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, blur: value }))}
+                      min={0}
+                      max={40}
+                      step={1}
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Invert</Label>
+                      <span className="text-sm text-slate-400">{options.invertAmount}%</span>
+                    </div>
+                    <Slider
+                      value={[options.invertAmount]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, invertAmount: value }))}
+                      min={0}
+                      max={100}
+                      step={1}
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Brightness</Label>
+                      <span className="text-sm text-slate-400">{options.brightness}%</span>
+                    </div>
+                    <Slider
+                      value={[options.brightness]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, brightness: value }))}
+                      min={0}
+                      max={200}
                       step={1}
                     />
                   </div>

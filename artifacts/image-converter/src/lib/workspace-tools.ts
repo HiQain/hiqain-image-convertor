@@ -41,6 +41,8 @@ export interface ImageProcessOptions {
   flipX?: boolean;
   flipY?: boolean;
   blur?: number;
+  invertAmount?: number;
+  brightness?: number;
   filterPreset?: "none" | "grayscale" | "sepia" | "invert" | "contrast" | "warm" | "cool";
   filterIntensity?: number;
   border?: {
@@ -54,13 +56,30 @@ export interface ImageProcessOptions {
     text: string;
     color: string;
     fontSize: number;
+    fontFamily: string;
+    fontWeight: "normal" | "bold";
+    fontStyle: "normal" | "italic";
+    opacity: number;
+    position: WatermarkPosition;
     x: number;
     y: number;
     background: string;
+    shadow?: {
+      enabled: boolean;
+      color: string;
+      blur: number;
+    };
+    outline?: {
+      enabled: boolean;
+      color: string;
+      width: number;
+    };
   };
   watermark?: {
     enabled: boolean;
+    type: "text" | "image";
     text: string;
+    imageFile?: File;
     opacity: number;
     position: WatermarkPosition;
     color: string;
@@ -79,6 +98,8 @@ export interface ProcessedAsset {
   mimeType: string;
   size: number;
   originalSize?: number;
+  originalWidth?: number;
+  originalHeight?: number;
   width?: number;
   height?: number;
 }
@@ -193,27 +214,57 @@ function getFilterString(
   preset: ImageProcessOptions["filterPreset"] = "none",
   intensity = 40,
   blur = 0,
+  invertAmount = 0,
+  brightness = 100,
 ) {
   const normalized = clamp(intensity, 0, 100);
-  const blurFilter = blur > 0 ? ` blur(${blur}px)` : "";
+  const filters: string[] = [];
 
   switch (preset) {
     case "grayscale":
-      return `grayscale(${normalized}%)${blurFilter}`;
+      filters.push(`grayscale(${normalized}%)`);
+      break;
     case "sepia":
-      return `sepia(${normalized}%)${blurFilter}`;
+      filters.push(`sepia(${normalized}%)`);
+      break;
     case "invert":
-      return `invert(${normalized}%)${blurFilter}`;
+      filters.push(`invert(${normalized}%)`);
+      break;
     case "contrast":
-      return `contrast(${100 + normalized}%) saturate(${100 + normalized / 2}%)${blurFilter}`;
+      filters.push(`contrast(${100 + normalized}%)`, `saturate(${100 + normalized / 2}%)`);
+      break;
     case "warm":
-      return `sepia(${Math.max(25, normalized / 2)}%) saturate(${100 + normalized}%) brightness(${100 + normalized / 5}%)${blurFilter}`;
+      filters.push(
+        `sepia(${Math.max(25, normalized / 2)}%)`,
+        `saturate(${100 + normalized}%)`,
+        `brightness(${100 + normalized / 5}%)`,
+      );
+      break;
     case "cool":
-      return `hue-rotate(180deg) saturate(${100 + normalized / 2}%) brightness(${100 + normalized / 10}%)${blurFilter}`;
+      filters.push(
+        "hue-rotate(180deg)",
+        `saturate(${100 + normalized / 2}%)`,
+        `brightness(${100 + normalized / 10}%)`,
+      );
+      break;
     case "none":
     default:
-      return blurFilter.trim() || "none";
+      break;
   }
+
+  if (invertAmount > 0) {
+    filters.push(`invert(${clamp(invertAmount, 0, 100)}%)`);
+  }
+
+  if (brightness !== 100) {
+    filters.push(`brightness(${clamp(brightness, 0, 200)}%)`);
+  }
+
+  if (blur > 0) {
+    filters.push(`blur(${blur}px)`);
+  }
+
+  return filters.join(" ").trim() || "none";
 }
 
 function calculateCrop(
@@ -273,14 +324,20 @@ function removeBackgroundFromCanvas(
 ) {
   const imageData = ctx.getImageData(0, 0, width, height);
   const { data } = imageData;
-  const corners = [
-    0,
-    (width - 1) * 4,
-    (height - 1) * width * 4,
-    ((height - 1) * width + (width - 1)) * 4,
-  ];
+  const borderIndexes: number[] = [];
+  const sampleStep = Math.max(1, Math.round(Math.min(width, height) / 80));
 
-  const avg = corners.reduce(
+  for (let x = 0; x < width; x += sampleStep) {
+    borderIndexes.push(x * 4);
+    borderIndexes.push(((height - 1) * width + x) * 4);
+  }
+
+  for (let y = sampleStep; y < height - 1; y += sampleStep) {
+    borderIndexes.push((y * width) * 4);
+    borderIndexes.push((y * width + (width - 1)) * 4);
+  }
+
+  const avg = borderIndexes.reduce(
     (acc, index) => {
       acc.r += data[index];
       acc.g += data[index + 1];
@@ -291,10 +348,12 @@ function removeBackgroundFromCanvas(
   );
 
   const background = {
-    r: avg.r / corners.length,
-    g: avg.g / corners.length,
-    b: avg.b / corners.length,
+    r: avg.r / borderIndexes.length,
+    g: avg.g / borderIndexes.length,
+    b: avg.b / borderIndexes.length,
   };
+  const backgroundLuminance = 0.2126 * background.r + 0.7152 * background.g + 0.0722 * background.b;
+  const featherThreshold = threshold * 2.2;
 
   for (let i = 0; i < data.length; i += 4) {
     const distance = Math.sqrt(
@@ -302,11 +361,20 @@ function removeBackgroundFromCanvas(
         Math.pow(data[i + 1] - background.g, 2) +
         Math.pow(data[i + 2] - background.b, 2),
     );
+    const maxChannel = Math.max(data[i], data[i + 1], data[i + 2]);
+    const minChannel = Math.min(data[i], data[i + 1], data[i + 2]);
+    const saturation = maxChannel - minChannel;
+    const luminance = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    const nearLightBackground =
+      backgroundLuminance >= 200 &&
+      luminance >= backgroundLuminance - threshold * 1.6 &&
+      saturation <= threshold * 1.4;
 
-    if (distance <= threshold) {
+    if (distance <= threshold * 1.15 || nearLightBackground) {
       data[i + 3] = 0;
-    } else if (distance <= threshold * 1.4) {
-      data[i + 3] = Math.round((distance / (threshold * 1.4)) * 255);
+    } else if (distance <= featherThreshold) {
+      const normalizedAlpha = (distance - threshold) / Math.max(1, featherThreshold - threshold);
+      data[i + 3] = Math.round(clamp(normalizedAlpha, 0, 1) * 255);
     }
   }
 
@@ -321,19 +389,46 @@ function drawTextOverlay(
 ) {
   if (!overlay.enabled || !overlay.text.trim()) return;
 
-  const x = clamp(overlay.x, 0, 100) / 100;
-  const y = clamp(overlay.y, 0, 100) / 100;
   const fontSize = Math.max(12, overlay.fontSize);
+  const margin = 28;
+  const centerXMap: Record<WatermarkPosition, number> = {
+    "top-left": margin,
+    "top-right": canvasWidth - margin,
+    center: canvasWidth / 2,
+    "bottom-left": margin,
+    "bottom-right": canvasWidth - margin,
+  };
+  const centerYMap: Record<WatermarkPosition, number> = {
+    "top-left": margin + fontSize / 2,
+    "top-right": margin + fontSize / 2,
+    center: canvasHeight / 2,
+    "bottom-left": canvasHeight - margin - fontSize / 2,
+    "bottom-right": canvasHeight - margin - fontSize / 2,
+  };
+  const alignMap: Record<WatermarkPosition, CanvasTextAlign> = {
+    "top-left": "left",
+    "top-right": "right",
+    center: "center",
+    "bottom-left": "left",
+    "bottom-right": "right",
+  };
+  const centerX =
+    overlay.position === "center"
+      ? centerXMap.center
+      : centerXMap[overlay.position] + ((clamp(overlay.x, 0, 100) - 50) / 100) * canvasWidth * 0.3;
+  const centerY =
+    overlay.position === "center"
+      ? centerYMap.center
+      : centerYMap[overlay.position] + ((clamp(overlay.y, 0, 100) - 50) / 100) * canvasHeight * 0.3;
 
   ctx.save();
-  ctx.font = `700 ${fontSize}px Inter, Arial, sans-serif`;
-  ctx.textAlign = "center";
+  ctx.globalAlpha = clamp(overlay.opacity, 0, 100) / 100;
+  ctx.font = `${overlay.fontStyle} ${overlay.fontWeight} ${fontSize}px ${overlay.fontFamily}, Arial, sans-serif`;
+  ctx.textAlign = alignMap[overlay.position];
   ctx.textBaseline = "middle";
   const metrics = ctx.measureText(overlay.text);
   const boxWidth = metrics.width + 32;
   const boxHeight = fontSize + 20;
-  const centerX = canvasWidth * x;
-  const centerY = canvasHeight * y;
 
   if (overlay.background !== "transparent") {
     ctx.fillStyle = overlay.background;
@@ -341,28 +436,39 @@ function drawTextOverlay(
     ctx.fill();
   }
 
+  if (overlay.shadow?.enabled) {
+    ctx.shadowColor = overlay.shadow.color;
+    ctx.shadowBlur = Math.max(0, overlay.shadow.blur);
+  }
+
+  if (overlay.outline?.enabled) {
+    ctx.lineWidth = Math.max(1, overlay.outline.width);
+    ctx.strokeStyle = overlay.outline.color;
+    ctx.strokeText(overlay.text, centerX, centerY);
+  }
+
   ctx.fillStyle = overlay.color;
   ctx.fillText(overlay.text, centerX, centerY);
   ctx.restore();
 }
 
-function drawWatermark(
+async function drawWatermark(
   ctx: CanvasRenderingContext2D,
   canvasWidth: number,
   canvasHeight: number,
   watermark: NonNullable<ImageProcessOptions["watermark"]>,
 ) {
-  if (!watermark.enabled || !watermark.text.trim()) return;
+  if (!watermark.enabled) return;
 
   const margin = 28;
-  const xMap: Record<WatermarkPosition, number> = {
+  const anchorXMap: Record<WatermarkPosition, number> = {
     "top-left": margin,
     "top-right": canvasWidth - margin,
     center: canvasWidth / 2,
     "bottom-left": margin,
     "bottom-right": canvasWidth - margin,
   };
-  const yMap: Record<WatermarkPosition, number> = {
+  const anchorYMap: Record<WatermarkPosition, number> = {
     "top-left": margin,
     "top-right": margin,
     center: canvasHeight / 2,
@@ -379,11 +485,53 @@ function drawWatermark(
 
   ctx.save();
   ctx.globalAlpha = clamp(watermark.opacity, 0, 100) / 100;
+
+  if (watermark.type === "image") {
+    if (!watermark.imageFile) {
+      ctx.restore();
+      return;
+    }
+
+    const watermarkImage = await loadImageFromFile(watermark.imageFile);
+    const maxDimension = Math.max(
+      12,
+      Math.round((Math.min(canvasWidth, canvasHeight) * clamp(watermark.size, 1, 100)) / 100),
+    );
+    const ratio = Math.min(
+      maxDimension / watermarkImage.width,
+      maxDimension / watermarkImage.height,
+    );
+    const width = Math.max(1, Math.round(watermarkImage.width * ratio));
+    const height = Math.max(1, Math.round(watermarkImage.height * ratio));
+
+    const x =
+      watermark.position === "top-right" || watermark.position === "bottom-right"
+        ? canvasWidth - margin - width
+        : watermark.position === "center"
+          ? (canvasWidth - width) / 2
+          : margin;
+    const y =
+      watermark.position === "bottom-left" || watermark.position === "bottom-right"
+        ? canvasHeight - margin - height
+        : watermark.position === "center"
+          ? (canvasHeight - height) / 2
+          : margin;
+
+    ctx.drawImage(watermarkImage, x, y, width, height);
+    ctx.restore();
+    return;
+  }
+
+  if (!watermark.text.trim()) {
+    ctx.restore();
+    return;
+  }
+
   ctx.fillStyle = watermark.color;
   ctx.font = `700 ${Math.max(12, watermark.size)}px Inter, Arial, sans-serif`;
   ctx.textAlign = alignMap[watermark.position];
   ctx.textBaseline = watermark.position === "center" ? "middle" : "alphabetic";
-  ctx.fillText(watermark.text, xMap[watermark.position], yMap[watermark.position]);
+  ctx.fillText(watermark.text, anchorXMap[watermark.position], anchorYMap[watermark.position]);
   ctx.restore();
 }
 
@@ -426,7 +574,13 @@ export async function processImageFile(
     sourceContext.fillRect(0, 0, sourceCanvas.width, sourceCanvas.height);
   }
 
-  sourceContext.filter = getFilterString(options.filterPreset, options.filterIntensity, options.blur);
+  sourceContext.filter = getFilterString(
+    options.filterPreset,
+    options.filterIntensity,
+    options.blur,
+    options.invertAmount,
+    options.brightness,
+  );
   sourceContext.drawImage(
     image,
     crop.x,
@@ -537,12 +691,16 @@ export async function processImageFile(
   }
 
   if (options.watermark) {
-    drawWatermark(finalContext, finalCanvas.width, finalCanvas.height, options.watermark);
+    await drawWatermark(finalContext, finalCanvas.width, finalCanvas.height, options.watermark);
   }
 
   const blob = await canvasToBlob(finalCanvas, options.format, options.quality);
   const baseName = forcedName ?? sanitizeFileName(file.name);
-  const name = `${baseName}${MIME_EXTENSION_MAP[options.format]}`;
+  const dimensionSuffix =
+    finalCanvas.width !== image.width || finalCanvas.height !== image.height
+      ? `-${finalCanvas.width}x${finalCanvas.height}`
+      : "";
+  const name = `${baseName}${dimensionSuffix}${MIME_EXTENSION_MAP[options.format]}`;
 
   return {
     blob,
@@ -551,6 +709,8 @@ export async function processImageFile(
     mimeType: options.format,
     size: blob.size,
     originalSize: file.size,
+    originalWidth: image.width,
+    originalHeight: image.height,
     width: finalCanvas.width,
     height: finalCanvas.height,
   } satisfies ProcessedAsset;
@@ -698,6 +858,7 @@ export async function renderPdfToImages(
   file: File,
   format: ImageMimeType,
   quality: number,
+  scale = 2,
 ) {
   const loadingTask = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
   const pdf = await loadingTask.promise;
@@ -705,7 +866,7 @@ export async function renderPdfToImages(
 
   for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
     const page = await pdf.getPage(pageNumber);
-    const viewport = page.getViewport({ scale: 2 });
+    const viewport = page.getViewport({ scale });
     const canvas = document.createElement("canvas");
     const context = canvas.getContext("2d");
 
@@ -734,7 +895,9 @@ export async function renderPdfToImages(
 }
 
 export async function compressPdf(file: File, quality: number) {
-  const pages = await renderPdfToImages(file, "image/jpeg", quality);
+  const normalizedQuality = clamp(quality, 1, 100);
+  const renderScale = clamp(0.6 + (normalizedQuality / 100) * 1.0, 0.6, 1.6);
+  const pages = await renderPdfToImages(file, "image/jpeg", normalizedQuality, renderScale);
   const pdf = await PDFDocument.create();
 
   for (const pageAsset of pages) {
@@ -750,6 +913,18 @@ export async function compressPdf(file: File, quality: number) {
 
   const bytes = await pdf.save();
   const blob = bytesToBlob(bytes, "application/pdf");
+
+  if (blob.size >= file.size) {
+    return {
+      blob: file,
+      url: URL.createObjectURL(file),
+      name: file.name,
+      mimeType: "application/pdf",
+      size: file.size,
+      originalSize: file.size,
+    } satisfies ProcessedAsset;
+  }
+
   return {
     blob,
     url: URL.createObjectURL(blob),
