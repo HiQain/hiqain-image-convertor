@@ -45,7 +45,7 @@ export function SiteFooter() {
 
       <div className="container mx-auto max-w-6xl px-4 pb-5 text-sm text-slate-400">
         <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-4 text-center text-xs leading-6 md:flex-row">
-          <p>Copyright © 2026 Hiqain Share. All rights reserved.</p>
+          <p>Copyright © 2026 Image Converter. All rights reserved.</p>
           <div className="md:text-right">
             <a
               href="https://hiqain.com/"
