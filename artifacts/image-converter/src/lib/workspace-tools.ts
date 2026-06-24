@@ -732,18 +732,24 @@ export function base64ToBlob(input: string) {
     throw new Error("Paste a Base64 string first");
   }
 
-  const dataUrlMatch = trimmed.match(/^data:(.+);base64,(.+)$/);
+  const dataUrlMatch = trimmed.match(/data:([^;]+);base64,([A-Za-z0-9+/=\s]+)/);
   const mimeType = dataUrlMatch?.[1] ?? "image/png";
-  const base64 = dataUrlMatch?.[2] ?? trimmed.replace(/\s+/g, "");
-  const binary = atob(base64);
-  const length = binary.length;
-  const bytes = new Uint8Array(length);
+  const base64Source = dataUrlMatch?.[2] ?? trimmed;
+  const base64 = base64Source.replace(/\s+/g, "");
 
-  for (let i = 0; i < length; i++) {
-    bytes[i] = binary.charCodeAt(i);
+  try {
+    const binary = atob(base64);
+    const length = binary.length;
+    const bytes = new Uint8Array(length);
+
+    for (let i = 0; i < length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+
+    return new Blob([bytes], { type: mimeType });
+  } catch {
+    throw new Error("The Base64 text is invalid. Paste only a raw Base64 string or a full data URL.");
   }
-
-  return new Blob([bytes], { type: mimeType });
 }
 
 export async function createPdfFromImages(files: File[]) {
