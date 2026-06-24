@@ -5,9 +5,21 @@ import { cn } from "@/lib/utils";
 
 interface DropzoneProps {
   onFilesAccepted: (files: File[]) => void;
+  accept?: string;
+  helperText?: string;
+  title?: string;
+  allowMultiple?: boolean;
+  fileFilter?: (file: File) => boolean;
 }
 
-export function Dropzone({ onFilesAccepted }: DropzoneProps) {
+export function Dropzone({
+  onFilesAccepted,
+  accept = "image/png, image/jpeg, image/webp, image/gif, image/bmp",
+  helperText = "or click to browse. Supports PNG, JPEG, WEBP, GIF, and BMP.",
+  title = "Drag & drop files",
+  allowMultiple = true,
+  fileFilter,
+}: DropzoneProps) {
   const [isDragActive, setIsDragActive] = useState(false);
 
   const handleDragEnter = useCallback((e: React.DragEvent) => {
@@ -33,24 +45,24 @@ export function Dropzone({ onFilesAccepted }: DropzoneProps) {
     setIsDragActive(false);
     
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      const files = Array.from(e.dataTransfer.files).filter(file => 
-        file.type.startsWith("image/")
+      const files = Array.from(e.dataTransfer.files).filter((file) =>
+        fileFilter ? fileFilter(file) : file.type.startsWith("image/")
       );
       if (files.length > 0) onFilesAccepted(files);
     }
-  }, [onFilesAccepted]);
+  }, [fileFilter, onFilesAccepted]);
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
-      const files = Array.from(e.target.files).filter(file => 
-        file.type.startsWith("image/")
+      const files = Array.from(e.target.files).filter((file) =>
+        fileFilter ? fileFilter(file) : file.type.startsWith("image/")
       );
       if (files.length > 0) onFilesAccepted(files);
     }
 
     // Reset the input so selecting the same file again still triggers onChange.
     e.target.value = "";
-  }, [onFilesAccepted]);
+  }, [fileFilter, onFilesAccepted]);
 
   return (
     <motion.div
@@ -69,8 +81,8 @@ export function Dropzone({ onFilesAccepted }: DropzoneProps) {
     >
       <input 
         type="file" 
-        multiple 
-        accept="image/png, image/jpeg, image/webp, image/gif, image/bmp" 
+        multiple={allowMultiple}
+        accept={accept}
         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         onChange={handleChange}
       />
@@ -83,10 +95,10 @@ export function Dropzone({ onFilesAccepted }: DropzoneProps) {
           {isDragActive ? <UploadCloud className="w-8 h-8" /> : <ImagePlus className="w-8 h-8" />}
         </div>
         <h3 className="text-lg font-semibold text-foreground mb-1">
-          {isDragActive ? "Drop images here" : "Drag & drop images"}
+          {isDragActive ? "Drop files here" : title}
         </h3>
         <p className="text-sm text-muted-foreground mb-4 max-w-sm">
-          or click to browse. Supports PNG, JPEG, WEBP, GIF, and BMP.
+          {helperText}
         </p>
         <p className="text-xs font-medium text-primary bg-primary/10 px-3 py-1 rounded-full">
           Processed locally. No uploads.

@@ -1,577 +1,1541 @@
-import React, { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
-  DownloadCloud,
-  Sparkles,
-  Trash2,
-  Zap,
-  Settings2,
   ArrowRightLeft,
-  Minimize2,
-  ScanSearch,
-  ImageUp,
-  Rows3,
+  BadgeCheck,
+  Binary,
+  Blend,
+  Box,
+  Crop,
+  Droplets,
+  FileArchive,
   FileImage,
-  Palette,
+  FileOutput,
+  FilePlus2,
+  FolderUp,
+  ImageMinus,
+  ImageOff,
+  Images,
+  Minimize2,
+  Pipette,
+  Rows3,
+  ScanSearch,
+  ScissorsLineDashed,
+  Sparkles,
+  SquareDashedBottomCode,
+  Type,
+  WandSparkles,
+  Download,
+  Copy,
+  Trash2,
+  RotateCw,
 } from "lucide-react";
-import JSZip from "jszip";
 import { Dropzone } from "@/components/Dropzone";
-import { ImageItem } from "@/components/ImageItem";
 import { SiteFooter } from "@/components/SiteFooter";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
-import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
-  ConvertedFile,
-  ConversionSettings,
-  SupportedOutputFormat,
-  ToolConfig,
-  ToolId,
-  convertImage,
-  resolveConversionSettings,
-} from "@/lib/image-utils";
+  IMAGE_INPUT_ACCEPT,
+  PDF_INPUT_ACCEPT,
+  PaletteColor,
+  ProcessedAsset,
+  ResizeMode,
+  WatermarkPosition,
+  base64ToBlob,
+  compressPdf,
+  convertImageToBase64,
+  createPdfFromImages,
+  createZipFromAssets,
+  downloadAsset,
+  extractPalette,
+  formatBytes,
+  getSocialPreset,
+  loadImageFromFile,
+  processImageFile,
+  renderPdfToImages,
+  mergePdfs,
+  splitPdf,
+} from "@/lib/workspace-tools";
 
-type ToolDefinition = ToolConfig & {
-  category: "Most popular" | "Convert" | "Prepare";
-  description: string;
-  badge: string;
+type ToolId =
+  | "image-compressor"
+  | "batch-compress-images"
+  | "image-converter"
+  | "image-to-base64"
+  | "base64-to-image"
+  | "svg-to-png"
+  | "webp-converter"
+  | "avif-converter"
+  | "image-to-pdf"
+  | "image-resizer"
+  | "image-cropper"
+  | "image-rotate-flip"
+  | "image-watermark"
+  | "add-text-image"
+  | "image-filters"
+  | "image-blur"
+  | "image-border"
+  | "remove-background"
+  | "pdf-compress"
+  | "pdf-to-image"
+  | "merge-pdf"
+  | "split-pdf"
+  | "color-picker"
+  | "social-media-resizer";
+
+type ToolCategory =
+  | "Compression"
+  | "Conversion"
+  | "PDF Tools"
+  | "Editing"
+  | "Optimization"
+  | "Design & Social";
+
+type ImageMimeType = "image/png" | "image/jpeg" | "image/webp" | "image/avif";
+
+type WorkspaceOptions = {
+  outputFormat: ImageMimeType;
+  quality: number;
+  resizeEnabled: boolean;
+  width: number;
+  height: number;
+  resizeMode: ResizeMode;
+  cropEnabled: boolean;
+  cropX: number;
+  cropY: number;
+  cropWidth: number;
+  cropHeight: number;
+  rotate: number;
+  flipX: boolean;
+  flipY: boolean;
+  filterPreset: "none" | "grayscale" | "sepia" | "invert" | "contrast" | "warm" | "cool";
+  filterIntensity: number;
+  blur: number;
+  borderEnabled: boolean;
+  borderSize: number;
+  borderColor: string;
+  borderRadius: number;
+  textOverlayText: string;
+  textOverlayColor: string;
+  textOverlayFontSize: number;
+  textOverlayX: number;
+  textOverlayY: number;
+  textOverlayBackground: string;
+  watermarkText: string;
+  watermarkOpacity: number;
+  watermarkPosition: WatermarkPosition;
+  watermarkColor: string;
+  watermarkSize: number;
+  removeBackgroundThreshold: number;
+  pdfRanges: string;
+  socialPreset: "instagram" | "story" | "youtube" | "facebook";
+};
+
+type ToolDefinition = {
+  id: ToolId;
+  name: string;
+  category: ToolCategory;
   icon: React.ComponentType<{ className?: string }>;
+  description: string;
+  chips: string[];
+  accepts?: string;
+  allowMultiple?: boolean;
+  fileFilter?: (file: File) => boolean;
 };
 
-const createDefaultSettings = (toolId: ToolId): ConversionSettings => {
-  switch (toolId) {
-    case "compress":
-      return {
-        format: "image/webp",
-        quality: 68,
-        resizeEnabled: false,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-    case "resize":
-      return {
-        format: "image/png",
-        quality: 85,
-        resizeEnabled: true,
-        maxWidth: 1600,
-        maxHeight: 1600,
-        resizeMode: "stretch",
-      };
-    case "jpg-to-png":
-      return {
-        format: "image/png",
-        quality: 100,
-        resizeEnabled: false,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-    case "png-to-jpg":
-      return {
-        format: "image/jpeg",
-        quality: 88,
-        resizeEnabled: false,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-    case "image-to-webp":
-      return {
-        format: "image/webp",
-        quality: 82,
-        resizeEnabled: false,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-    case "social-ready":
-      return {
-        format: "image/png",
-        quality: 100,
-        resizeEnabled: true,
-        maxWidth: 1080,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-    case "thumbnail":
-      return {
-        format: "image/jpeg",
-        quality: 76,
-        resizeEnabled: true,
-        maxWidth: 400,
-        maxHeight: 400,
-        resizeMode: "contain",
-      };
-    case "convert":
-    default:
-      return {
-        format: "image/webp",
-        quality: 80,
-        resizeEnabled: false,
-        maxWidth: 1920,
-        maxHeight: 1080,
-        resizeMode: "contain",
-      };
-  }
-};
+const isImageFile = (file: File) =>
+  file.type.startsWith("image/") || file.name.toLowerCase().endsWith(".svg");
+const isSvgFile = (file: File) =>
+  file.type === "image/svg+xml" || file.name.toLowerCase().endsWith(".svg");
+const isPdfFile = (file: File) =>
+  file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
 const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
-    id: "convert",
-    name: "Image Converter",
-    category: "Most popular",
-    description: "Convert PNG, JPG, WEBP, GIF, and BMP into cleaner web-ready formats.",
-    badge: "Batch convert",
-    icon: ArrowRightLeft,
-    formatMode: "custom",
-    showQuality: true,
-    showResize: true,
-  },
-  {
-    id: "compress",
-    name: "Compress Images",
-    category: "Most popular",
-    description: "Shrink files for email, landing pages, and product uploads without server processing.",
-    badge: "Smaller files",
+    id: "image-compressor",
+    name: "Image Compressor",
+    category: "Compression",
     icon: Minimize2,
-    formatMode: "original",
-    showQuality: true,
-    showResize: false,
+    description: "Reduce image size instantly with adjustable quality and modern export options.",
+    chips: ["Smart quality", "Smaller files", "Multiple formats"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
   },
   {
-    id: "resize",
-    name: "Resize Images",
-    category: "Most popular",
-    description: "Set max width and height for fast delivery, marketplace limits, and app assets.",
-    badge: "Dimensions",
-    icon: ScanSearch,
-    formatMode: "original",
-    showQuality: false,
-    showResize: true,
+    id: "batch-compress-images",
+    name: "Batch Compress Images",
+    category: "Compression",
+    icon: Images,
+    description: "Compress multiple images at once and download everything in a ZIP bundle.",
+    chips: ["Bulk upload", "ZIP download", "Quality control"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
   },
   {
-    id: "image-to-webp",
-    name: "Image to WEBP",
-    category: "Most popular",
-    description: "Turn heavy assets into modern WEBP output with a good quality-size balance.",
-    badge: "Modern format",
-    icon: ImageUp,
-    formatMode: "fixed",
-    fixedFormat: "image/webp",
-    showQuality: true,
-    showResize: true,
+    id: "image-converter",
+    name: "Image Converter",
+    category: "Conversion",
+    icon: ArrowRightLeft,
+    description: "Convert between PNG, JPG, WebP, and AVIF with optional resizing and cleanup.",
+    chips: ["PNG to JPG", "JPG to PNG", "Image to WebP"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
   },
   {
-    id: "jpg-to-png",
-    name: "JPG to PNG",
-    category: "Convert",
-    description: "Re-export JPG photos as PNG when you need consistent image packaging.",
-    badge: "Fixed output",
-    icon: FileImage,
-    formatMode: "fixed",
-    fixedFormat: "image/png",
-    showQuality: false,
-    showResize: true,
+    id: "image-to-base64",
+    name: "Image to Base64",
+    category: "Conversion",
+    icon: Binary,
+    description: "Encode uploaded images as Base64 or Data URLs for embedding and transport.",
+    chips: ["Data URL", "Copy to clipboard", "Multiple formats"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: false,
+    fileFilter: isImageFile,
   },
   {
-    id: "png-to-jpg",
-    name: "PNG to JPG",
-    category: "Convert",
-    description: "Flatten transparency onto white and save lightweight JPG files for sharing.",
-    badge: "Smaller export",
-    icon: Palette,
-    formatMode: "fixed",
-    fixedFormat: "image/jpeg",
-    showQuality: true,
-    showResize: true,
+    id: "base64-to-image",
+    name: "Base64 to Image",
+    category: "Conversion",
+    icon: FileOutput,
+    description: "Decode Base64 text or full data URLs back into downloadable image files.",
+    chips: ["Paste text", "Auto detect", "Download image"],
   },
   {
-    id: "social-ready",
-    name: "Social Media Resize",
-    category: "Prepare",
-    description: "Quickly fit images into a square 1080 by 1080 preset for posts and promos.",
-    badge: "1080 x 1080",
-    icon: Rows3,
-    formatMode: "fixed",
-    fixedFormat: "image/png",
-    showQuality: false,
-    showResize: true,
+    id: "svg-to-png",
+    name: "SVG to PNG",
+    category: "Conversion",
+    icon: SquareDashedBottomCode,
+    description: "Rasterize SVG artwork into PNG output with custom dimensions.",
+    chips: ["Transparent BG", "Custom size", "High quality"],
+    accepts: "image/svg+xml,.svg",
+    allowMultiple: true,
+    fileFilter: isSvgFile,
   },
   {
-    id: "thumbnail",
-    name: "Thumbnail Maker",
-    category: "Prepare",
-    description: "Generate smaller preview assets for galleries, cards, and content listings.",
-    badge: "400 x 400",
+    id: "webp-converter",
+    name: "WebP Converter",
+    category: "Conversion",
+    icon: Blend,
+    description: "Convert to or from WebP for better web performance and compatibility.",
+    chips: ["Batch WebP", "Quality control", "Keep transparency"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "avif-converter",
+    name: "AVIF Converter",
+    category: "Conversion",
     icon: Sparkles,
-    formatMode: "fixed",
-    fixedFormat: "image/jpeg",
-    showQuality: true,
-    showResize: true,
+    description: "Create next-gen AVIF exports for browsers that support ultra-efficient images.",
+    chips: ["Next-gen", "Quality control", "Smaller files"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-to-pdf",
+    name: "Image to PDF",
+    category: "PDF Tools",
+    icon: FilePlus2,
+    description: "Convert one or many images into a single PDF document directly in the browser.",
+    chips: ["Multiple images", "Single PDF", "Local processing"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-resizer",
+    name: "Image Resizer",
+    category: "Editing",
+    icon: ScanSearch,
+    description: "Resize images to exact dimensions with contain, cover, or stretch behavior.",
+    chips: ["Custom dimensions", "Aspect control", "Preset friendly"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-cropper",
+    name: "Image Cropper",
+    category: "Editing",
+    icon: Crop,
+    description: "Crop using percentage-based controls for banners, avatars, and cleaned-up framing.",
+    chips: ["Free crop", "Aspect free", "Precise bounds"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-rotate-flip",
+    name: "Image Rotate & Flip",
+    category: "Editing",
+    icon: RotateCw,
+    description: "Rotate images by any angle and flip them horizontally or vertically.",
+    chips: ["Any angle", "Flip horizontal", "Flip vertical"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-watermark",
+    name: "Image Watermark",
+    category: "Editing",
+    icon: Droplets,
+    description: "Stamp text watermarks with position, size, color, and opacity controls.",
+    chips: ["Text watermark", "Custom position", "Opacity"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "add-text-image",
+    name: "Add Text to Image",
+    category: "Editing",
+    icon: Type,
+    description: "Overlay headings, captions, or CTA text blocks onto images with background chips.",
+    chips: ["Text overlays", "Position control", "Font size"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-filters",
+    name: "Image Filters",
+    category: "Editing",
+    icon: WandSparkles,
+    description: "Apply quick looks like grayscale, sepia, warm, cool, or contrast-heavy treatments.",
+    chips: ["Preset filters", "Adjust intensity", "Combine with blur"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-blur",
+    name: "Image Blur",
+    category: "Editing",
+    icon: ImageMinus,
+    description: "Blur the full image with a tunable radius for soft-focus or privacy use cases.",
+    chips: ["Full blur", "Intensity", "Local export"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "image-border",
+    name: "Image Border",
+    category: "Editing",
+    icon: Box,
+    description: "Add clean borders and rounded framing with custom color, width, and radius.",
+    chips: ["Custom colors", "Border width", "Rounded corners"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "remove-background",
+    name: "Remove Background",
+    category: "Editing",
+    icon: ImageOff,
+    description: "Make flat or studio-style backgrounds transparent using smart corner-color removal.",
+    chips: ["Transparent PNG", "Threshold control", "One-click"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "pdf-compress",
+    name: "PDF Compress",
+    category: "PDF Tools",
+    icon: FileArchive,
+    description: "Reduce PDF size by rebuilding pages with controlled JPEG image quality.",
+    chips: ["Quality control", "Client-side", "Smaller PDFs"],
+    accepts: PDF_INPUT_ACCEPT,
+    allowMultiple: false,
+    fileFilter: isPdfFile,
+  },
+  {
+    id: "pdf-to-image",
+    name: "PDF to Image",
+    category: "PDF Tools",
+    icon: FileImage,
+    description: "Render PDF pages into PNG, JPG, WebP, or AVIF images for reuse elsewhere.",
+    chips: ["Page export", "ZIP download", "High resolution"],
+    accepts: PDF_INPUT_ACCEPT,
+    allowMultiple: false,
+    fileFilter: isPdfFile,
+  },
+  {
+    id: "merge-pdf",
+    name: "Merge PDF",
+    category: "PDF Tools",
+    icon: FolderUp,
+    description: "Combine multiple PDFs into one merged output without leaving the browser.",
+    chips: ["Multiple PDFs", "Merge", "Single output"],
+    accepts: PDF_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isPdfFile,
+  },
+  {
+    id: "split-pdf",
+    name: "Split PDF",
+    category: "PDF Tools",
+    icon: ScissorsLineDashed,
+    description: "Split a PDF into multiple smaller PDFs using page ranges like 1-2,4,7-9.",
+    chips: ["Page ranges", "ZIP output", "Flexible splits"],
+    accepts: PDF_INPUT_ACCEPT,
+    allowMultiple: false,
+    fileFilter: isPdfFile,
+  },
+  {
+    id: "color-picker",
+    name: "Color Picker",
+    category: "Optimization",
+    icon: Pipette,
+    description: "Click any point in an uploaded image to sample colors and extract a small palette.",
+    chips: ["Hex / RGB", "Palette", "Sample click"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: false,
+    fileFilter: isImageFile,
+  },
+  {
+    id: "social-media-resizer",
+    name: "Social Media Resizer",
+    category: "Design & Social",
+    icon: Rows3,
+    description: "Resize for Instagram, Stories, YouTube, or Facebook cover-style artwork in one step.",
+    chips: ["Instagram", "Stories", "YouTube", "Facebook"],
+    accepts: IMAGE_INPUT_ACCEPT,
+    allowMultiple: true,
+    fileFilter: isImageFile,
   },
 ];
 
-const FORMAT_OPTIONS: Array<{ value: SupportedOutputFormat; label: string }> = [
-  { value: "image/webp", label: "WEBP" },
-  { value: "image/jpeg", label: "JPEG" },
+const DEFAULT_OPTIONS: WorkspaceOptions = {
+  outputFormat: "image/webp",
+  quality: 82,
+  resizeEnabled: false,
+  width: 1600,
+  height: 1600,
+  resizeMode: "contain",
+  cropEnabled: false,
+  cropX: 0,
+  cropY: 0,
+  cropWidth: 100,
+  cropHeight: 100,
+  rotate: 0,
+  flipX: false,
+  flipY: false,
+  filterPreset: "none",
+  filterIntensity: 45,
+  blur: 0,
+  borderEnabled: false,
+  borderSize: 24,
+  borderColor: "#14b8a6",
+  borderRadius: 24,
+  textOverlayText: "Launch ready",
+  textOverlayColor: "#ffffff",
+  textOverlayFontSize: 52,
+  textOverlayX: 50,
+  textOverlayY: 50,
+  textOverlayBackground: "rgba(15,23,42,0.72)",
+  watermarkText: "hiqain.com",
+  watermarkOpacity: 42,
+  watermarkPosition: "bottom-right",
+  watermarkColor: "#ffffff",
+  watermarkSize: 26,
+  removeBackgroundThreshold: 46,
+  pdfRanges: "",
+  socialPreset: "instagram",
+};
+
+const createDefaultOptions = (toolId: ToolId): WorkspaceOptions => {
+  switch (toolId) {
+    case "image-compressor":
+    case "batch-compress-images":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/webp", quality: 68 };
+    case "image-converter":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", quality: 90 };
+    case "svg-to-png":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", resizeEnabled: true, width: 1600, height: 1600 };
+    case "webp-converter":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/webp", quality: 82 };
+    case "avif-converter":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/avif", quality: 64 };
+    case "image-resizer":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", resizeEnabled: true, width: 1280, height: 1280 };
+    case "image-cropper":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", cropEnabled: true };
+    case "image-rotate-flip":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", rotate: 90 };
+    case "image-watermark":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png" };
+    case "add-text-image":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", textOverlayText: "Summer launch" };
+    case "image-filters":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/jpeg", filterPreset: "warm", filterIntensity: 55 };
+    case "image-blur":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/jpeg", blur: 12 };
+    case "image-border":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", borderEnabled: true };
+    case "remove-background":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png" };
+    case "pdf-compress":
+      return { ...DEFAULT_OPTIONS, quality: 62 };
+    case "pdf-to-image":
+      return { ...DEFAULT_OPTIONS, outputFormat: "image/png", quality: 90 };
+    case "social-media-resizer": {
+      const preset = getSocialPreset("instagram");
+      return {
+        ...DEFAULT_OPTIONS,
+        outputFormat: "image/png",
+        resizeEnabled: true,
+        width: preset.width,
+        height: preset.height,
+        socialPreset: "instagram",
+      };
+    }
+    default:
+      return { ...DEFAULT_OPTIONS };
+  }
+};
+
+const FORMAT_OPTIONS: Array<{ value: ImageMimeType; label: string }> = [
   { value: "image/png", label: "PNG" },
+  { value: "image/jpeg", label: "JPEG" },
+  { value: "image/webp", label: "WebP" },
+  { value: "image/avif", label: "AVIF" },
 ];
+
+const categories: ToolCategory[] = [
+  "Compression",
+  "Conversion",
+  "PDF Tools",
+  "Editing",
+  "Optimization",
+  "Design & Social",
+];
+
+function resolveOutputFormat(toolId: ToolId, file: File, options: WorkspaceOptions): ImageMimeType {
+  if (toolId === "image-compressor" || toolId === "batch-compress-images") {
+    if (
+      file.type === "image/png" ||
+      file.type === "image/jpeg" ||
+      file.type === "image/webp" ||
+      file.type === "image/avif"
+    ) {
+      return file.type as ImageMimeType;
+    }
+    return "image/webp";
+  }
+
+  if (toolId === "svg-to-png") return "image/png";
+  if (toolId === "webp-converter") return "image/webp";
+  if (toolId === "avif-converter") return "image/avif";
+  if (toolId === "remove-background") return "image/png";
+  return options.outputFormat;
+}
+
+function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File) {
+  return {
+    format: resolveOutputFormat(toolId, file, options),
+    quality: options.quality,
+    resize:
+      toolId === "image-resizer" ||
+      toolId === "social-media-resizer" ||
+      toolId === "svg-to-png" ||
+      options.resizeEnabled
+        ? {
+            enabled: true,
+            width: options.width,
+            height: options.height,
+            mode: options.resizeMode,
+          }
+        : { enabled: false, width: options.width, height: options.height, mode: options.resizeMode },
+    crop: {
+      enabled: toolId === "image-cropper" || options.cropEnabled,
+      x: options.cropX,
+      y: options.cropY,
+      width: options.cropWidth,
+      height: options.cropHeight,
+    },
+    rotate: toolId === "image-rotate-flip" ? options.rotate : 0,
+    flipX: toolId === "image-rotate-flip" ? options.flipX : false,
+    flipY: toolId === "image-rotate-flip" ? options.flipY : false,
+    filterPreset: toolId === "image-filters" ? options.filterPreset : "none",
+    filterIntensity: toolId === "image-filters" ? options.filterIntensity : 0,
+    blur: toolId === "image-blur" ? options.blur : 0,
+    border:
+      toolId === "image-border"
+        ? {
+            enabled: options.borderEnabled,
+            size: options.borderSize,
+            color: options.borderColor,
+            radius: options.borderRadius,
+          }
+        : undefined,
+    textOverlay:
+      toolId === "add-text-image"
+        ? {
+            enabled: true,
+            text: options.textOverlayText,
+            color: options.textOverlayColor,
+            fontSize: options.textOverlayFontSize,
+            x: options.textOverlayX,
+            y: options.textOverlayY,
+            background: options.textOverlayBackground,
+          }
+        : undefined,
+    watermark:
+      toolId === "image-watermark"
+        ? {
+            enabled: true,
+            text: options.watermarkText,
+            opacity: options.watermarkOpacity,
+            position: options.watermarkPosition,
+            color: options.watermarkColor,
+            size: options.watermarkSize,
+          }
+        : undefined,
+    removeBackground:
+      toolId === "remove-background"
+        ? {
+            enabled: true,
+            threshold: options.removeBackgroundThreshold,
+          }
+        : undefined,
+  };
+}
+
+function ResultCard({ asset }: { asset: ProcessedAsset }) {
+  const isImage = asset.mimeType.startsWith("image/");
+
+  return (
+    <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-4 shadow-lg shadow-black/20">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center">
+        <div className="flex h-28 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-950/80 md:w-36">
+          {isImage ? (
+            <img src={asset.url} alt={asset.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="text-center text-sm text-slate-300">
+              <div className="mx-auto mb-2 flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-300">
+                <BadgeCheck className="h-5 w-5" />
+              </div>
+              Ready
+            </div>
+          )}
+        </div>
+        <div className="flex-1">
+          <p className="truncate text-base font-semibold text-white">{asset.name}</p>
+          <div className="mt-2 flex flex-wrap gap-2 text-sm text-slate-300">
+            <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+              {asset.mimeType.replace("image/", "").replace("application/", "").toUpperCase()}
+            </Badge>
+            <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+              {formatBytes(asset.size)}
+            </Badge>
+            {asset.originalSize ? (
+              <Badge variant="secondary" className="bg-emerald-500/15 text-emerald-300">
+                {asset.size < asset.originalSize
+                  ? `Saved ${Math.max(1, Math.round((1 - asset.size / asset.originalSize) * 100))}%`
+                  : "Rebuilt"}
+              </Badge>
+            ) : null}
+            {asset.width && asset.height ? (
+              <Badge variant="secondary" className="bg-slate-800 text-slate-200">
+                {asset.width} x {asset.height}
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+        <Button onClick={() => downloadAsset(asset)} className="gap-2 bg-teal-500 text-slate-950 hover:bg-teal-400">
+          <Download className="h-4 w-4" />
+          Download
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ToolSectionTitle({ title, count }: { title: string; count: number }) {
+  return (
+    <div className="mb-4 flex items-end justify-between">
+      <div>
+        <p className="text-xs uppercase tracking-[0.32em] text-teal-300/70">Tool library</p>
+        <h2 className="mt-1 text-xl font-semibold text-white">{title}</h2>
+      </div>
+      <p className="text-sm text-slate-400">{count} tools</p>
+    </div>
+  );
+}
 
 export default function Home() {
+  const [activeToolId, setActiveToolId] = useState<ToolId>("image-compressor");
   const [files, setFiles] = useState<File[]>([]);
-  const [convertedFiles, setConvertedFiles] = useState<Record<string, ConvertedFile>>({});
-  const [activeToolId, setActiveToolId] = useState<ToolId>("convert");
-  const [useGlobalSettings, setUseGlobalSettings] = useState(false);
-  const [globalSettings, setGlobalSettings] = useState<ConversionSettings>(createDefaultSettings("convert"));
-  const [isConvertingAll, setIsConvertingAll] = useState(false);
+  const [results, setResults] = useState<ProcessedAsset[]>([]);
+  const [textInput, setTextInput] = useState("");
+  const [textResult, setTextResult] = useState("");
+  const [options, setOptions] = useState<WorkspaceOptions>(createDefaultOptions("image-compressor"));
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [palette, setPalette] = useState<PaletteColor[]>([]);
+  const [sampledColor, setSampledColor] = useState<{ hex: string; rgb: string } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { toast } = useToast();
 
   const activeTool = useMemo(
     () => TOOL_DEFINITIONS.find((tool) => tool.id === activeToolId) ?? TOOL_DEFINITIONS[0],
-    [activeToolId]
+    [activeToolId],
   );
-  const ActiveToolIcon = activeTool.icon;
+  const ToolIcon = activeTool.icon;
 
-  const handleFilesAccepted = (newFiles: File[]) => {
-    setFiles((prev) => [...prev, ...newFiles]);
-  };
+  useEffect(() => {
+    if (activeToolId !== "social-media-resizer") return;
+    const preset = getSocialPreset(options.socialPreset);
+    setOptions((current) => ({ ...current, width: preset.width, height: preset.height, resizeEnabled: true }));
+  }, [activeToolId, options.socialPreset]);
 
-  const handleRemoveFile = (index: number) => {
-    setFiles((prev) => {
-      const next = [...prev];
-      next.splice(index, 1);
-      return next;
-    });
-    setConvertedFiles((prev) => {
-      const next: Record<string, ConvertedFile> = {};
-
-      Object.entries(prev).forEach(([key, value]) => {
-        const numericKey = Number(key);
-        if (numericKey < index) next[numericKey] = value;
-        if (numericKey > index) next[numericKey - 1] = value;
-      });
-
-      return next;
-    });
-  };
-
-  const handleConverted = (index: number, result: ConvertedFile) => {
-    setConvertedFiles((prev) => ({
-      ...prev,
-      [index]: result,
-    }));
-  };
-
-  const handleToolSelect = (toolId: ToolId) => {
-    setActiveToolId(toolId);
-    setGlobalSettings(createDefaultSettings(toolId));
-    setUseGlobalSettings(false);
-    setFiles([]);
-    setConvertedFiles({});
-  };
-
-  const handleConvertAll = async () => {
-    setIsConvertingAll(true);
-    let successCount = 0;
-
-    for (let i = 0; i < files.length; i++) {
-      if (!convertedFiles[i]) {
-        try {
-          const resolvedSettings = resolveConversionSettings(files[i], globalSettings, activeTool);
-          const result = await convertImage(files[i], resolvedSettings);
-          setConvertedFiles((prev) => ({ ...prev, [i]: result }));
-          successCount++;
-        } catch (err) {
-          console.error("Failed to convert file", files[i].name, err);
-        }
-      }
-    }
-
-    setIsConvertingAll(false);
-    toast({
-      title: "Conversion Complete",
-      description: `Processed ${successCount} image${successCount === 1 ? "" : "s"} with ${activeTool.name}.`,
-    });
-  };
-
-  const handleDownloadAll = async () => {
-    const results = Object.values(convertedFiles);
-    if (results.length === 0) return;
-
-    if (results.length === 1) {
-      const a = document.createElement("a");
-      a.href = results[0].url;
-      a.download = results[0].name;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+  useEffect(() => {
+    if (activeToolId !== "color-picker" || files.length === 0 || !canvasRef.current) {
       return;
     }
 
-    toast({
-      title: "Preparing ZIP",
-      description: "Bundling converted files for download...",
+    let cancelled = false;
+
+    void (async () => {
+      const image = await loadImageFromFile(files[0]);
+      const canvas = canvasRef.current;
+      if (!canvas || cancelled) return;
+      const ratio = image.width / image.height;
+      const width = 720;
+      const height = Math.max(1, Math.round(width / ratio));
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(image, 0, 0, width, height);
+      const extracted = await extractPalette(files[0]);
+      if (!cancelled) {
+        setPalette(extracted);
+      }
+    })().catch((error) => {
+      console.error(error);
     });
 
-    const zip = new JSZip();
-    results.forEach((file) => {
-      zip.file(file.name, file.blob);
-    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeToolId, files]);
 
-    const content = await zip.generateAsync({ type: "blob" });
-    const url = URL.createObjectURL(content);
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "PixelShift_Tools.zip";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+  const resetWorkspace = (toolId: ToolId) => {
+    setActiveToolId(toolId);
+    setFiles([]);
+    setResults([]);
+    setTextInput("");
+    setTextResult("");
+    setPalette([]);
+    setSampledColor(null);
+    setOptions(createDefaultOptions(toolId));
   };
 
-  const isJpegOrWebp = globalSettings.format === "image/jpeg" || globalSettings.format === "image/webp";
-  const globalQualityEnabled = activeTool.formatMode === "original" || isJpegOrWebp;
-  const categories: Array<ToolDefinition["category"]> = ["Most popular", "Convert", "Prepare"];
+  const handleProcess = async () => {
+    try {
+      setIsProcessing(true);
+      setResults([]);
+      setTextResult("");
+
+      switch (activeToolId) {
+        case "image-compressor":
+        case "batch-compress-images":
+        case "image-converter":
+        case "svg-to-png":
+        case "webp-converter":
+        case "avif-converter":
+        case "image-resizer":
+        case "image-cropper":
+        case "image-rotate-flip":
+        case "image-watermark":
+        case "add-text-image":
+        case "image-filters":
+        case "image-blur":
+        case "image-border":
+        case "remove-background":
+        case "social-media-resizer": {
+          if (files.length === 0) throw new Error("Upload at least one image first");
+          const processed = await Promise.all(
+            files.map((file) => processImageFile(file, buildImageOptions(activeToolId, options, file))),
+          );
+          setResults(processed);
+          break;
+        }
+
+        case "image-to-base64": {
+          if (files.length === 0) throw new Error("Upload one image first");
+          const { dataUrl, base64 } = await convertImageToBase64(files[0]);
+          setTextResult(`${base64}\n\n${dataUrl}`);
+          break;
+        }
+
+        case "base64-to-image": {
+          const blob = base64ToBlob(textInput);
+          const asset: ProcessedAsset = {
+            blob,
+            url: URL.createObjectURL(blob),
+            name: "decoded-image.png",
+            mimeType: blob.type || "image/png",
+            size: blob.size,
+          };
+          setResults([asset]);
+          break;
+        }
+
+        case "image-to-pdf": {
+          if (files.length === 0) throw new Error("Upload at least one image first");
+          const pdfAsset = await createPdfFromImages(files);
+          setResults([pdfAsset]);
+          break;
+        }
+
+        case "pdf-compress": {
+          if (files.length === 0) throw new Error("Upload one PDF first");
+          const compressed = await compressPdf(files[0], options.quality);
+          setResults([compressed]);
+          break;
+        }
+
+        case "pdf-to-image": {
+          if (files.length === 0) throw new Error("Upload one PDF first");
+          const pages = await renderPdfToImages(files[0], options.outputFormat, options.quality);
+          setResults(pages);
+          break;
+        }
+
+        case "merge-pdf": {
+          if (files.length < 2) throw new Error("Upload at least two PDFs to merge");
+          const merged = await mergePdfs(files);
+          setResults([merged]);
+          break;
+        }
+
+        case "split-pdf": {
+          if (files.length === 0) throw new Error("Upload one PDF first");
+          const splitArchive = await splitPdf(files[0], options.pdfRanges);
+          setResults([splitArchive]);
+          break;
+        }
+
+        case "color-picker": {
+          if (files.length === 0) throw new Error("Upload one image first");
+          const extracted = await extractPalette(files[0]);
+          setPalette(extracted);
+          break;
+        }
+      }
+
+      toast({
+        title: `${activeTool.name} complete`,
+        description:
+          activeToolId === "image-to-base64"
+            ? "Base64 output is ready to copy."
+            : activeToolId === "color-picker"
+              ? "Palette extracted. Click the preview to sample a color."
+              : "Your processed files are ready.",
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "The tool could not finish processing.";
+      toast({
+        title: "Processing failed",
+        description: message,
+        variant: "destructive",
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleDownloadAll = async () => {
+    if (results.length === 0) return;
+    if (results.length === 1) {
+      downloadAsset(results[0]);
+      return;
+    }
+
+    const archive = await createZipFromAssets(results, `${activeTool.id}-results.zip`);
+    downloadAsset(archive);
+  };
+
+  const handleSampleColor = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor(((event.clientX - rect.left) / rect.width) * canvas.width);
+    const y = Math.floor(((event.clientY - rect.top) / rect.height) * canvas.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const pixel = ctx.getImageData(x, y, 1, 1).data;
+    const hex = `#${[pixel[0], pixel[1], pixel[2]]
+      .map((value) => value.toString(16).padStart(2, "0"))
+      .join("")}`;
+    setSampledColor({
+      hex,
+      rgb: `rgb(${pixel[0]}, ${pixel[1]}, ${pixel[2]})`,
+    });
+  };
+
+  const showDropzone = activeToolId !== "base64-to-image";
+  const showFormatControl =
+    activeToolId === "image-converter" ||
+    activeToolId === "pdf-to-image" ||
+    activeToolId === "image-filters" ||
+    activeToolId === "image-blur" ||
+    activeToolId === "image-resizer";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[radial-gradient(circle_at_top,rgba(99,102,241,0.14),transparent_30%),linear-gradient(180deg,#ffffff_0%,#f7f8fc_100%)] text-foreground selection:bg-primary/20 selection:text-primary">
-      <header className="sticky top-0 z-50 border-b border-border/40 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <Zap className="h-5 w-5 fill-current text-primary-foreground" />
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(20,184,166,0.18),transparent_26%),linear-gradient(180deg,#030712_0%,#020617_100%)] text-slate-100">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/20 text-teal-300">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <h1 className="text-xl font-bold tracking-tight">Hiqain Converter</h1>
+            <div>
+              <p className="text-xs uppercase tracking-[0.3em] text-teal-300/70">Hiqain tools</p>
+              <h1 className="text-xl font-semibold text-white">Image Converter Workspace</h1>
+            </div>
           </div>
+          <Badge className="border border-teal-400/20 bg-teal-500/10 px-3 py-1 text-teal-200">
+            Local processing
+          </Badge>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-12">
-        <section className="rounded-4xl border bg-white/75 p-6 shadow-lg shadow-slate-200/60 backdrop-blur md:p-8">
-          <div className="mb-8 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-primary/80">Workspace</p>
-              <h3 className="mt-2 text-3xl font-bold">{activeTool.name}</h3>
-              <p className="mt-2 max-w-2xl text-muted-foreground">{activeTool.description}</p>
+      <main className="mx-auto max-w-7xl px-6 py-10">
+        <section className="grid gap-8 lg:grid-cols-[1.3fr_0.9fr]">
+          <div className="rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
+            <div className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-start md:justify-between">
+              <div className="flex gap-4">
+                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-teal-500/15 text-teal-300">
+                  <ToolIcon className="h-6 w-6" />
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-[0.28em] text-teal-300/70">{activeTool.category}</p>
+                  <h2 className="mt-2 text-3xl font-semibold text-white">{activeTool.name}</h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{activeTool.description}</p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {activeTool.chips.map((chip) => (
+                  <Badge key={chip} className="border border-teal-400/15 bg-teal-500/10 text-teal-200">
+                    {chip}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-6">
+              {showDropzone ? (
+                <Dropzone
+                  onFilesAccepted={(incoming) => setFiles((current) => [...current, ...incoming])}
+                  accept={activeTool.accepts}
+                  allowMultiple={activeTool.allowMultiple}
+                  fileFilter={activeTool.fileFilter}
+                  title={activeTool.allowMultiple === false ? "Drop or pick a file" : "Drop files for this tool"}
+                  helperText={
+                    activeTool.id === "merge-pdf" || activeTool.id === "split-pdf" || activeTool.id === "pdf-compress"
+                      ? "or click to browse. Supports PDF documents only."
+                      : "or click to browse. Files stay in your browser and never hit a server."
+                  }
+                />
+              ) : (
+                <div className="rounded-[28px] border border-white/10 bg-slate-950/60 p-5">
+                  <Label className="text-slate-200">Paste Base64 or a full Data URL</Label>
+                  <Textarea
+                    value={textInput}
+                    onChange={(event) => setTextInput(event.target.value)}
+                    rows={10}
+                    className="mt-3 border-white/10 bg-slate-900 text-slate-100"
+                    placeholder="data:image/png;base64,iVBORw0KGgo..."
+                  />
+                </div>
+              )}
+
+              {files.length > 0 ? (
+                <div className="rounded-[28px] border border-white/10 bg-slate-950/60 p-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-white">Queued files</p>
+                      <p className="text-xs text-slate-400">{files.length} item(s) ready</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      className="text-slate-300 hover:bg-white/5 hover:text-white"
+                      onClick={() => {
+                        setFiles([]);
+                        setResults([]);
+                      }}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Clear
+                    </Button>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {files.map((file, index) => (
+                      <div key={`${file.name}-${index}`} className="rounded-2xl border border-white/10 bg-slate-900/70 p-3">
+                        <p className="truncate text-sm font-medium text-slate-100">{file.name}</p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {file.type || "Unknown"} • {formatBytes(file.size)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
 
-          <Dropzone onFilesAccepted={handleFilesAccepted} />
-
-          <AnimatePresence>
-            {files.length > 0 && (
-              <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} className="mt-12">
-                <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h3 className="text-xl font-bold">
-                      Your Files{" "}
-                      <span className="ml-2 text-base font-normal text-muted-foreground">({files.length})</span>
-                    </h3>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setFiles([]);
-                        setConvertedFiles({});
-                      }}
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" /> Clear All
-                    </Button>
-                  </div>
+          <div className="rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
+            <p className="text-xs uppercase tracking-[0.3em] text-teal-300/70">Controls</p>
+            <h3 className="mt-2 text-2xl font-semibold text-white">Tool settings</h3>
+            <div className="mt-6 space-y-5">
+              {showFormatControl ? (
+                <div className="space-y-2">
+                  <Label className="text-slate-200">Output format</Label>
+                  <Select
+                    value={options.outputFormat}
+                    onValueChange={(value: ImageMimeType) => setOptions((current) => ({ ...current, outputFormat: value }))}
+                  >
+                    <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FORMAT_OPTIONS.map((format) => (
+                        <SelectItem key={format.value} value={format.value}>
+                          {format.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+              ) : null}
 
-                <div className="mb-8 rounded-2xl border bg-card p-5 shadow-sm">
-                  <div className="mb-4 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                        <Settings2 className="h-5 w-5 text-primary" />
-                      </div>
-                      <div>
-                        <Label className="text-base font-semibold">Global Settings</Label>
-                        <p className="text-sm text-muted-foreground">Apply the same settings to every file</p>
-                      </div>
-                    </div>
-                    <Switch checked={useGlobalSettings} onCheckedChange={setUseGlobalSettings} />
+              {[
+                "image-compressor",
+                "batch-compress-images",
+                "image-converter",
+                "webp-converter",
+                "avif-converter",
+                "pdf-compress",
+                "pdf-to-image",
+                "image-filters",
+                "image-blur",
+              ].includes(activeToolId) ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-slate-200">Quality</Label>
+                    <span className="text-sm text-slate-400">{options.quality}%</span>
                   </div>
+                  <Slider
+                    value={[options.quality]}
+                    onValueChange={([value]) => setOptions((current) => ({ ...current, quality: value }))}
+                    max={100}
+                    min={1}
+                    step={1}
+                  />
+                </div>
+              ) : null}
 
-                  <AnimatePresence>
-                    {useGlobalSettings && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        className="overflow-hidden"
+              {["image-resizer", "image-converter", "svg-to-png", "social-media-resizer"].includes(activeToolId) ? (
+                <>
+                  {activeToolId === "social-media-resizer" ? (
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Preset</Label>
+                      <Select
+                        value={options.socialPreset}
+                        onValueChange={(value: WorkspaceOptions["socialPreset"]) =>
+                          setOptions((current) => ({ ...current, socialPreset: value }))
+                        }
                       >
-                        <div className="grid grid-cols-1 gap-6 border-t pt-4 md:grid-cols-3">
-                          {activeTool.formatMode === "custom" && (
-                            <div className="space-y-3">
-                              <Label>Format</Label>
-                              <Select
-                                value={globalSettings.format}
-                                onValueChange={(value: SupportedOutputFormat) =>
-                                  setGlobalSettings({ ...globalSettings, format: value })
-                                }
-                              >
-                                <SelectTrigger>
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {FORMAT_OPTIONS.map((option) => (
-                                    <SelectItem key={option.value} value={option.value}>
-                                      {option.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          )}
-
-                          {activeTool.showQuality && (
-                            <div className="space-y-3">
-                              <div className="flex justify-between">
-                                <Label>Quality</Label>
-                                <span className="text-sm text-muted-foreground">{globalSettings.quality}%</span>
-                              </div>
-                              <div className="flex h-10 items-center">
-                                <Slider
-                                  value={[globalSettings.quality]}
-                                  onValueChange={([value]) =>
-                                    setGlobalSettings({ ...globalSettings, quality: value })
-                                  }
-                                  max={100}
-                                  step={1}
-                                  disabled={!globalQualityEnabled}
-                                  className={!globalQualityEnabled ? "opacity-50" : ""}
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          {activeTool.showResize && (
-                            <div className="space-y-3">
-                              <div className="flex items-center justify-between">
-                                <Label className="flex items-center gap-2">
-                                  <Switch
-                                    checked={globalSettings.resizeEnabled}
-                                    onCheckedChange={(checked) =>
-                                      setGlobalSettings({ ...globalSettings, resizeEnabled: checked })
-                                    }
-                                  />
-                                  Resize bounds
-                                </Label>
-                              </div>
-                              <div
-                                className={`flex h-10 items-center gap-2 ${!globalSettings.resizeEnabled ? "pointer-events-none opacity-50" : ""
-                                  }`}
-                              >
-                                <Input
-                                  type="number"
-                                  value={globalSettings.maxWidth}
-                                  onChange={(e) =>
-                                    setGlobalSettings({ ...globalSettings, maxWidth: Number(e.target.value) })
-                                  }
-                                />
-                                <span className="text-sm text-muted-foreground">x</span>
-                                <Input
-                                  type="number"
-                                  value={globalSettings.maxHeight}
-                                  onChange={(e) =>
-                                    setGlobalSettings({ ...globalSettings, maxHeight: Number(e.target.value) })
-                                  }
-                                />
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                {(useGlobalSettings || Object.keys(convertedFiles).length > 0) && (
-                  <div className="mb-6 flex justify-end gap-4">
-                    {useGlobalSettings && Object.keys(convertedFiles).length < files.length && (
-                      <Button onClick={handleConvertAll} disabled={isConvertingAll} size="lg">
-                        {isConvertingAll ? "Converting..." : `Run ${activeTool.name}`}
-                      </Button>
-                    )}
-                    {Object.keys(convertedFiles).length > 0 && (
-                      <Button onClick={handleDownloadAll} variant="secondary" size="lg" className="gap-2">
-                        <DownloadCloud className="h-5 w-5" />
-                        Download {Object.keys(convertedFiles).length > 1 ? "All as ZIP" : "File"}
-                      </Button>
-                    )}
+                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="instagram">Instagram Post</SelectItem>
+                          <SelectItem value="story">Story / Reel Cover</SelectItem>
+                          <SelectItem value="youtube">YouTube Thumbnail</SelectItem>
+                          <SelectItem value="facebook">Facebook Cover</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ) : null}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Width</Label>
+                      <Input
+                        type="number"
+                        value={options.width}
+                        onChange={(event) =>
+                          setOptions((current) => ({ ...current, width: Number(event.target.value) || 1 }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Height</Label>
+                      <Input
+                        type="number"
+                        value={options.height}
+                        onChange={(event) =>
+                          setOptions((current) => ({ ...current, height: Number(event.target.value) || 1 }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
                   </div>
-                )}
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Resize mode</Label>
+                    <Select
+                      value={options.resizeMode}
+                      onValueChange={(value: ResizeMode) => setOptions((current) => ({ ...current, resizeMode: value }))}
+                    >
+                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="contain">Contain</SelectItem>
+                        <SelectItem value="cover">Cover</SelectItem>
+                        <SelectItem value="stretch">Stretch</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              ) : null}
 
-                <div className="space-y-4">
-                  {files.map((file, idx) => (
-                    <ImageItem
-                      key={`${activeTool.id}-${file.name}-${file.size}-${idx}`}
-                      file={file}
-                      tool={activeTool}
-                      defaultSettings={createDefaultSettings(activeTool.id)}
-                      onRemove={() => handleRemoveFile(idx)}
-                      globalSettings={useGlobalSettings ? globalSettings : null}
-                      onConverted={(result) => handleConverted(idx, result)}
-                    />
+              {activeToolId === "image-cropper" ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    ["X %", "cropX"],
+                    ["Y %", "cropY"],
+                    ["Width %", "cropWidth"],
+                    ["Height %", "cropHeight"],
+                  ].map(([label, key]) => (
+                    <div key={key} className="space-y-2">
+                      <Label className="text-slate-200">{label}</Label>
+                      <Input
+                        type="number"
+                        value={options[key as keyof WorkspaceOptions] as number}
+                        onChange={(event) =>
+                          setOptions((current) => ({
+                            ...current,
+                            [key]: Number(event.target.value) || 0,
+                          }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
                   ))}
                 </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+              ) : null}
+
+              {activeToolId === "image-rotate-flip" ? (
+                <>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Rotate angle</Label>
+                      <span className="text-sm text-slate-400">{options.rotate}°</span>
+                    </div>
+                    <Slider
+                      value={[options.rotate]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, rotate: value }))}
+                      min={0}
+                      max={360}
+                      step={1}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
+                    <Label className="text-slate-200">Flip horizontally</Label>
+                    <Switch
+                      checked={options.flipX}
+                      onCheckedChange={(checked) => setOptions((current) => ({ ...current, flipX: checked }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
+                    <Label className="text-slate-200">Flip vertically</Label>
+                    <Switch
+                      checked={options.flipY}
+                      onCheckedChange={(checked) => setOptions((current) => ({ ...current, flipY: checked }))}
+                    />
+                  </div>
+                </>
+              ) : null}
+
+              {activeToolId === "image-watermark" ? (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Watermark text</Label>
+                    <Input
+                      value={options.watermarkText}
+                      onChange={(event) => setOptions((current) => ({ ...current, watermarkText: event.target.value }))}
+                      className="border-white/10 bg-slate-950 text-slate-100"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Position</Label>
+                      <Select
+                        value={options.watermarkPosition}
+                        onValueChange={(value: WatermarkPosition) =>
+                          setOptions((current) => ({ ...current, watermarkPosition: value }))
+                        }
+                      >
+                        <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="top-left">Top left</SelectItem>
+                          <SelectItem value="top-right">Top right</SelectItem>
+                          <SelectItem value="center">Center</SelectItem>
+                          <SelectItem value="bottom-left">Bottom left</SelectItem>
+                          <SelectItem value="bottom-right">Bottom right</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Color</Label>
+                      <Input
+                        type="color"
+                        value={options.watermarkColor}
+                        onChange={(event) => setOptions((current) => ({ ...current, watermarkColor: event.target.value }))}
+                        className="h-11 border-white/10 bg-slate-950 p-1"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {activeToolId === "add-text-image" ? (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Overlay text</Label>
+                    <Textarea
+                      value={options.textOverlayText}
+                      onChange={(event) => setOptions((current) => ({ ...current, textOverlayText: event.target.value }))}
+                      className="border-white/10 bg-slate-950 text-slate-100"
+                      rows={4}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Text color</Label>
+                      <Input
+                        type="color"
+                        value={options.textOverlayColor}
+                        onChange={(event) => setOptions((current) => ({ ...current, textOverlayColor: event.target.value }))}
+                        className="h-11 border-white/10 bg-slate-950 p-1"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Background</Label>
+                      <Input
+                        value={options.textOverlayBackground}
+                        onChange={(event) =>
+                          setOptions((current) => ({ ...current, textOverlayBackground: event.target.value }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : null}
+
+              {activeToolId === "image-filters" ? (
+                <>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Filter preset</Label>
+                    <Select
+                      value={options.filterPreset}
+                      onValueChange={(value: WorkspaceOptions["filterPreset"]) =>
+                        setOptions((current) => ({ ...current, filterPreset: value }))
+                      }
+                    >
+                      <SelectTrigger className="border-white/10 bg-slate-950 text-slate-100">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">None</SelectItem>
+                        <SelectItem value="grayscale">Grayscale</SelectItem>
+                        <SelectItem value="sepia">Sepia</SelectItem>
+                        <SelectItem value="invert">Invert</SelectItem>
+                        <SelectItem value="contrast">Contrast</SelectItem>
+                        <SelectItem value="warm">Warm</SelectItem>
+                        <SelectItem value="cool">Cool</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-slate-200">Intensity</Label>
+                      <span className="text-sm text-slate-400">{options.filterIntensity}%</span>
+                    </div>
+                    <Slider
+                      value={[options.filterIntensity]}
+                      onValueChange={([value]) => setOptions((current) => ({ ...current, filterIntensity: value }))}
+                      min={0}
+                      max={100}
+                      step={1}
+                    />
+                  </div>
+                </>
+              ) : null}
+
+              {activeToolId === "image-blur" ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-slate-200">Blur radius</Label>
+                    <span className="text-sm text-slate-400">{options.blur}px</span>
+                  </div>
+                  <Slider
+                    value={[options.blur]}
+                    onValueChange={([value]) => setOptions((current) => ({ ...current, blur: value }))}
+                    min={0}
+                    max={40}
+                    step={1}
+                  />
+                </div>
+              ) : null}
+
+              {activeToolId === "image-border" ? (
+                <>
+                  <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3">
+                    <Label className="text-slate-200">Enable border</Label>
+                    <Switch
+                      checked={options.borderEnabled}
+                      onCheckedChange={(checked) => setOptions((current) => ({ ...current, borderEnabled: checked }))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Border size</Label>
+                      <Input
+                        type="number"
+                        value={options.borderSize}
+                        onChange={(event) =>
+                          setOptions((current) => ({ ...current, borderSize: Number(event.target.value) || 0 }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-slate-200">Radius</Label>
+                      <Input
+                        type="number"
+                        value={options.borderRadius}
+                        onChange={(event) =>
+                          setOptions((current) => ({ ...current, borderRadius: Number(event.target.value) || 0 }))
+                        }
+                        className="border-white/10 bg-slate-950 text-slate-100"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-slate-200">Border color</Label>
+                    <Input
+                      type="color"
+                      value={options.borderColor}
+                      onChange={(event) => setOptions((current) => ({ ...current, borderColor: event.target.value }))}
+                      className="h-11 border-white/10 bg-slate-950 p-1"
+                    />
+                  </div>
+                </>
+              ) : null}
+
+              {activeToolId === "remove-background" ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-slate-200">Removal threshold</Label>
+                    <span className="text-sm text-slate-400">{options.removeBackgroundThreshold}</span>
+                  </div>
+                  <Slider
+                    value={[options.removeBackgroundThreshold]}
+                    onValueChange={([value]) =>
+                      setOptions((current) => ({ ...current, removeBackgroundThreshold: value }))
+                    }
+                    min={5}
+                    max={150}
+                    step={1}
+                  />
+                </div>
+              ) : null}
+
+              {activeToolId === "split-pdf" ? (
+                <div className="space-y-2">
+                  <Label className="text-slate-200">Page ranges</Label>
+                  <Input
+                    value={options.pdfRanges}
+                    onChange={(event) => setOptions((current) => ({ ...current, pdfRanges: event.target.value }))}
+                    className="border-white/10 bg-slate-950 text-slate-100"
+                    placeholder="1-2,4,7-9"
+                  />
+                </div>
+              ) : null}
+
+              <Button
+                onClick={handleProcess}
+                disabled={isProcessing}
+                className="w-full gap-2 bg-teal-500 py-6 text-base font-semibold text-slate-950 hover:bg-teal-400"
+              >
+                {isProcessing ? "Processing..." : `Run ${activeTool.name}`}
+              </Button>
+            </div>
+          </div>
         </section>
 
-        <section className="mt-12 space-y-8">
-          {categories.map((category) => (
-            <div key={category}>
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-xl font-bold">{category}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {TOOL_DEFINITIONS.filter((tool) => tool.category === category).length} tools
-                </p>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {TOOL_DEFINITIONS.filter((tool) => tool.category === category).map((tool) => {
-                  const isActive = tool.id === activeToolId;
-                  const ToolIcon = tool.icon;
-
-                  return (
-                    <button
-                      key={tool.id}
-                      type="button"
-                      onClick={() => handleToolSelect(tool.id)}
-                      className={`group rounded-2xl border p-5 text-left transition-all ${isActive
-                          ? "border-primary bg-primary/5 shadow-lg shadow-primary/10"
-                          : "border-border bg-card hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg"
-                        }`}
-                    >
-                      <div className="mb-4 flex items-center justify-between">
-                        <div
-                          className={`flex h-11 w-11 items-center justify-center rounded-2xl ${isActive ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                            }`}
-                        >
-                          <ToolIcon className="h-5 w-5" />
-                        </div>
-                        <Badge variant={isActive ? "default" : "secondary"}>{tool.badge}</Badge>
-                      </div>
-                      <h4 className="text-lg font-semibold">{tool.name}</h4>
-                      <p className="mt-2 text-sm leading-6 text-muted-foreground">{tool.description}</p>
-                    </button>
-                  );
-                })}
-              </div>
+        <section className="mt-10 rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
+          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-[0.28em] text-teal-300/70">Results</p>
+              <h3 className="mt-2 text-2xl font-semibold text-white">Processed output</h3>
             </div>
-          ))}
+            {results.length > 0 ? (
+              <Button onClick={handleDownloadAll} className="gap-2 bg-slate-100 text-slate-950 hover:bg-white">
+                <Download className="h-4 w-4" />
+                {results.length > 1 ? "Download all" : "Download file"}
+              </Button>
+            ) : null}
+          </div>
+
+          {activeToolId === "image-to-base64" && textResult ? (
+            <div className="space-y-4">
+              <Textarea value={textResult} readOnly rows={12} className="border-white/10 bg-slate-950 text-slate-100" />
+              <Button
+                className="gap-2 bg-teal-500 text-slate-950 hover:bg-teal-400"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(textResult);
+                  toast({ title: "Copied", description: "Base64 output copied to the clipboard." });
+                }}
+              >
+                <Copy className="h-4 w-4" />
+                Copy output
+              </Button>
+            </div>
+          ) : null}
+
+          {activeToolId === "color-picker" ? (
+            <div className="space-y-5">
+              <div className="overflow-hidden rounded-[28px] border border-white/10 bg-slate-950/70 p-3">
+                <canvas ref={canvasRef} className="w-full cursor-crosshair rounded-2xl" onClick={handleSampleColor} />
+              </div>
+              {sampledColor ? (
+                <div className="rounded-3xl border border-white/10 bg-slate-950/70 p-4">
+                  <p className="text-sm font-semibold text-white">Sampled color</p>
+                  <div className="mt-3 flex items-center gap-4">
+                    <div className="h-14 w-14 rounded-2xl border border-white/10" style={{ backgroundColor: sampledColor.hex }} />
+                    <div className="text-sm text-slate-300">
+                      <p>{sampledColor.hex}</p>
+                      <p>{sampledColor.rgb}</p>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+              {palette.length > 0 ? (
+                <div className="grid gap-3 md:grid-cols-3">
+                  {palette.map((color) => (
+                    <button
+                      key={`${color.hex}-${color.count}`}
+                      type="button"
+                      onClick={() => {
+                        setSampledColor({ hex: color.hex, rgb: color.rgb });
+                        navigator.clipboard.writeText(color.hex).catch(() => undefined);
+                      }}
+                      className="rounded-3xl border border-white/10 bg-slate-950/70 p-4 text-left transition hover:border-teal-400/40"
+                    >
+                      <div className="mb-3 h-16 rounded-2xl border border-white/10" style={{ backgroundColor: color.hex }} />
+                      <p className="font-medium text-white">{color.hex}</p>
+                      <p className="mt-1 text-sm text-slate-400">{color.rgb}</p>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-slate-400">Upload an image, then click the preview to sample colors.</p>
+              )}
+            </div>
+          ) : null}
+
+          {results.length > 0 ? (
+            <div className="space-y-4">
+              {results.map((asset) => (
+                <ResultCard key={`${asset.name}-${asset.size}`} asset={asset} />
+              ))}
+            </div>
+          ) : !textResult && activeToolId !== "color-picker" ? (
+            <div className="rounded-[28px] border border-dashed border-white/10 bg-slate-950/50 p-10 text-center text-slate-400">
+              Run a tool and the output will appear here.
+            </div>
+          ) : null}
+        </section>
+
+        <section className="mt-10 space-y-8">
+          {categories.map((category) => {
+            const tools = TOOL_DEFINITIONS.filter((tool) => tool.category === category);
+            return (
+              <div key={category}>
+                <ToolSectionTitle title={category} count={tools.length} />
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                  {tools.map((tool) => {
+                    const Icon = tool.icon;
+                    const isActive = tool.id === activeToolId;
+                    return (
+                      <motion.button
+                        whileHover={{ y: -3 }}
+                        key={tool.id}
+                        type="button"
+                        onClick={() => resetWorkspace(tool.id)}
+                        className={`rounded-[28px] border p-5 text-left transition ${
+                          isActive
+                            ? "border-teal-400/40 bg-teal-500/10 shadow-lg shadow-teal-500/10"
+                            : "border-white/10 bg-slate-900/60 hover:border-teal-300/25 hover:bg-slate-900/90"
+                        }`}
+                      >
+                        <div className="mb-5 flex items-start justify-between">
+                          <div
+                            className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+                              isActive ? "bg-teal-500/20 text-teal-300" : "bg-slate-800 text-slate-200"
+                            }`}
+                          >
+                            <Icon className="h-5 w-5" />
+                          </div>
+                          <Badge className="border border-white/10 bg-slate-800 text-slate-200">{tool.category}</Badge>
+                        </div>
+                        <h4 className={`text-lg font-semibold ${isActive ? "text-teal-200" : "text-white"}`}>
+                          {tool.name}
+                        </h4>
+                        <p className="mt-2 text-sm leading-6 text-slate-400">{tool.description}</p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {tool.chips.slice(0, 3).map((chip) => (
+                            <span
+                              key={chip}
+                              className="rounded-full border border-teal-400/10 bg-teal-500/10 px-2.5 py-1 text-xs text-teal-200"
+                            >
+                              {chip}
+                            </span>
+                          ))}
+                        </div>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </section>
       </main>
 

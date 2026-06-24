@@ -12,18 +12,18 @@ const FOOTER_LINKS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t bg-muted/30">
-      <div className="container mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground">
+    <footer className="mt-16 border-t border-white/10 bg-[linear-gradient(180deg,rgba(15,23,42,0.96)_0%,rgba(2,6,23,0.98)_100%)]">
+      <div className="container mx-auto max-w-6xl px-4 py-8 text-sm text-slate-300">
         <div className="grid gap-8 md:grid-cols-[1.4fr_1fr] md:items-start">
           <div className="space-y-3 text-center md:text-left">
-            <p className="text-base font-semibold text-foreground">Image Converter</p>
-            <p className="max-w-80 leading-6">
-              Simple tool for converting files and images.
+            <p className="text-base font-semibold text-white">Image Converter</p>
+            <p className="max-w-80 leading-6 text-slate-400">
+              Browser-based image and PDF tools with a workspace that matches the rest of the site.
             </p>
           </div>
 
           <nav aria-label="Footer" className="space-y-3 text-center md:text-left">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-foreground/80">
+            <p className="text-xs font-semibold uppercase tracking-[0.24em] text-teal-300/70">
               Quick Links
             </p>
             <div className="flex flex-col gap-2">
@@ -31,7 +31,7 @@ export function SiteFooter() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="inline-flex w-fit transition-all duration-200 hover:translate-x-1 hover:text-primary hover:underline"
+                  className="inline-flex w-fit text-slate-400 transition-all duration-200 hover:translate-x-1 hover:text-teal-300"
                 >
                   {link.label}
                 </Link>
@@ -43,15 +43,15 @@ export function SiteFooter() {
 
       <LanguageBar />
 
-      <div className="container mx-auto max-w-6xl px-4 pb-4 text-sm text-muted-foreground">
-        <div className="flex flex-col items-center justify-between gap-3 border-t border-border/70 pt-4 text-center text-xs leading-6 md:flex-row">
+      <div className="container mx-auto max-w-6xl px-4 pb-5 text-sm text-slate-400">
+        <div className="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-4 text-center text-xs leading-6 md:flex-row">
           <p>Copyright © 2026 Hiqain Share. All rights reserved.</p>
           <div className="md:text-right">
             <a
               href="https://hiqain.com/"
               target="_blank"
               rel="noreferrer"
-              className="inline-flex font-medium text-foreground transition-colors hover:text-primary hover:underline"
+              className="inline-flex font-medium text-slate-200 transition-colors hover:text-teal-300"
             >
               Powered by Hiqain
             </a>

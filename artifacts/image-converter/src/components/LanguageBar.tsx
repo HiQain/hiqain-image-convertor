@@ -370,9 +370,9 @@ export function LanguageBar() {
   const { selectedLanguage, selectLanguage, translatorStatus } = useTranslatorState();
 
   return (
-    <div className="border-t bg-background/95">
+    <div className="border-t border-white/10 bg-slate-950/70 backdrop-blur-sm">
       <div className="container mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5">
-        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm font-semibold leading-none text-foreground">
+        <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 text-sm font-semibold leading-none text-slate-300">
           {FOOTER_LANGUAGE_OPTIONS.map((language) => {
             const isActive = selectedLanguage === language.code;
 
@@ -382,9 +382,9 @@ export function LanguageBar() {
                 type="button"
                 onClick={() => selectLanguage(language.code)}
                 className={[
-                  "cursor-pointer py-1 transition-colors hover:text-primary",
+                  "cursor-pointer py-1 transition-colors hover:text-teal-300",
                   language.italic ? "italic" : "",
-                  isActive ? "text-primary" : "text-foreground",
+                  isActive ? "text-teal-300" : "text-slate-300",
                 ]
                   .filter(Boolean)
                   .join(" ")}
