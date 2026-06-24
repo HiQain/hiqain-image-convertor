@@ -29,6 +29,8 @@ import {
   Copy,
   Trash2,
   RotateCw,
+  ChevronDown,
+  Zap,
 } from "lucide-react";
 import { Dropzone } from "@/components/Dropzone";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -36,6 +38,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Menubar, MenubarContent, MenubarItem, MenubarMenu, MenubarTrigger } from "@/components/ui/menubar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
@@ -526,6 +529,18 @@ const categories: ToolCategory[] = [
   "Design & Social",
 ];
 
+const CATEGORY_META: Record<
+  ToolCategory,
+  { icon: React.ComponentType<{ className?: string }>; accentClass: string }
+> = {
+  Compression: { icon: Minimize2, accentClass: "text-emerald-300" },
+  Conversion: { icon: ArrowRightLeft, accentClass: "text-sky-300" },
+  Editing: { icon: Type, accentClass: "text-amber-300" },
+  "PDF Tools": { icon: FileArchive, accentClass: "text-slate-200" },
+  Optimization: { icon: Zap, accentClass: "text-yellow-300" },
+  "Design & Social": { icon: Rows3, accentClass: "text-fuchsia-300" },
+};
+
 function resolveOutputFormat(toolId: ToolId, file: File, options: WorkspaceOptions): ImageMimeType {
   if (toolId === "image-compressor" || toolId === "batch-compress-images") {
     if (
@@ -690,6 +705,7 @@ export default function Home() {
   const [palette, setPalette] = useState<PaletteColor[]>([]);
   const [sampledColor, setSampledColor] = useState<{ hex: string; rgb: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const workspaceRef = useRef<HTMLElement | null>(null);
   const { toast } = useToast();
 
   const activeTool = useMemo(
@@ -746,6 +762,15 @@ export default function Home() {
     setPalette([]);
     setSampledColor(null);
     setOptions(createDefaultOptions(toolId));
+
+    requestAnimationFrame(() => {
+      const workspace = workspaceRef.current;
+      if (!workspace) return;
+
+      const stickyHeaderOffset = 96;
+      const top = workspace.getBoundingClientRect().top + window.scrollY - stickyHeaderOffset;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    });
   };
 
   const handleProcess = async () => {
@@ -903,24 +928,77 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(20,184,166,0.18),transparent_26%),linear-gradient(180deg,#030712_0%,#020617_100%)] text-slate-100">
       <header className="sticky top-0 z-40 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-teal-500/20 text-teal-300">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-teal-300/70">Hiqain tools</p>
-              <h1 className="text-xl font-semibold text-white">Image Converter Workspace</h1>
+              <h1 className="text-xl font-semibold text-white">Image Converter</h1>
             </div>
           </div>
-          <Badge className="border border-teal-400/20 bg-teal-500/10 px-3 py-1 text-teal-200">
-            Local processing
-          </Badge>
+
+          <div className="-mx-2 overflow-x-auto px-2 pb-1 xl:mx-0 xl:px-0 xl:pb-0">
+            <Menubar className="h-auto gap-1 rounded-2xl border border-white/10 bg-slate-900/80 p-1.5 shadow-none">
+              {categories.map((category) => {
+                const categoryTools = TOOL_DEFINITIONS.filter((tool) => tool.category === category);
+                const meta = CATEGORY_META[category];
+                const CategoryIcon = meta.icon;
+                const isActiveCategory = activeTool.category === category;
+
+                return (
+                  <MenubarMenu key={category}>
+                    <MenubarTrigger
+                      className={`gap-2 rounded-xl border px-3 py-2 text-sm whitespace-nowrap transition ${
+                        isActiveCategory
+                          ? "border-teal-400/20 bg-teal-500/10 text-teal-100"
+                          : "border-transparent bg-transparent text-slate-200 hover:bg-slate-800/80 hover:text-white data-[state=open]:bg-slate-800 data-[state=open]:text-white"
+                      }`}
+                    >
+                      <CategoryIcon className={`h-4 w-4 ${meta.accentClass}`} />
+                      <span>{category}</span>
+                      <ChevronDown className="h-3.5 w-3.5 text-slate-500" />
+                    </MenubarTrigger>
+                    <MenubarContent className="min-w-[21rem] border-white/10 bg-slate-900/95 p-2 text-slate-100 shadow-2xl shadow-black/40 backdrop-blur-xl">
+                      {categoryTools.map((tool) => {
+                        const ToolIcon = tool.icon;
+                        const isActiveTool = tool.id === activeToolId;
+
+                        return (
+                          <MenubarItem
+                            key={tool.id}
+                            onClick={() => resetWorkspace(tool.id)}
+                            className={`cursor-pointer items-start gap-3 rounded-2xl px-3 py-3 focus:bg-slate-800 focus:text-white ${
+                              isActiveTool ? "bg-teal-500/10 text-teal-100" : "text-slate-100"
+                            }`}
+                          >
+                            <div
+                              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${
+                                isActiveTool ? "bg-teal-500/20 text-teal-300" : "bg-slate-800 text-slate-300"
+                              }`}
+                            >
+                              <ToolIcon className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className={`truncate text-sm font-semibold ${isActiveTool ? "text-teal-100" : "text-white"}`}>
+                                {tool.name}
+                              </p>
+                              <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-400">{tool.description}</p>
+                            </div>
+                          </MenubarItem>
+                        );
+                      })}
+                    </MenubarContent>
+                  </MenubarMenu>
+                );
+              })}
+            </Menubar>
+          </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-10">
-        <section className="grid gap-8 lg:grid-cols-[1.3fr_0.9fr]">
+        <section ref={workspaceRef} className="grid gap-8 lg:grid-cols-[1.3fr_0.9fr]">
           <div className="rounded-[32px] border border-white/10 bg-slate-900/70 p-6 shadow-2xl shadow-black/30">
             <div className="flex flex-col gap-4 border-b border-white/10 pb-6 md:flex-row md:items-start md:justify-between">
               <div className="flex gap-4">
@@ -1391,7 +1469,7 @@ export default function Home() {
               <Button
                 onClick={handleProcess}
                 disabled={isProcessing}
-                className="w-full gap-2 bg-teal-500 py-6 text-base font-semibold text-slate-950 hover:bg-teal-400"
+                className="w-full gap-2 cursor-pointer border border-teal-400/20 bg-slate-800 py-6 text-base font-semibold text-teal-100 shadow-lg shadow-black/20 hover:bg-slate-700"
               >
                 {isProcessing ? "Processing..." : `Run ${activeTool.name}`}
               </Button>

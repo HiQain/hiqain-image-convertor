@@ -71,8 +71,8 @@ export function Dropzone({
       className={cn(
         "relative group cursor-pointer flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-2xl transition-colors duration-200 ease-in-out",
         isDragActive 
-          ? "border-primary bg-primary/5" 
-          : "border-border hover:border-primary/50 hover:bg-muted/50 bg-card"
+          ? "border-teal-400 bg-teal-500/10"
+          : "border-white/10 bg-slate-950/85 hover:border-teal-400/40 hover:bg-slate-900/85"
       )}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -90,17 +90,19 @@ export function Dropzone({
       <div className="flex flex-col items-center justify-center p-6 text-center">
         <div className={cn(
           "w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors",
-          isDragActive ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground group-hover:text-primary group-hover:bg-primary/5"
+          isDragActive
+            ? "bg-teal-500/15 text-teal-300"
+            : "bg-slate-800/90 text-slate-400 group-hover:bg-teal-500/10 group-hover:text-teal-300"
         )}>
           {isDragActive ? <UploadCloud className="w-8 h-8" /> : <ImagePlus className="w-8 h-8" />}
         </div>
-        <h3 className="text-lg font-semibold text-foreground mb-1">
+        <h3 className="mb-1 text-lg font-semibold text-white">
           {isDragActive ? "Drop files here" : title}
         </h3>
-        <p className="text-sm text-muted-foreground mb-4 max-w-sm">
+        <p className="mb-4 max-w-sm text-sm text-slate-400">
           {helperText}
         </p>
-        <p className="text-xs font-medium text-primary bg-primary/10 px-3 py-1 rounded-full">
+        <p className="rounded-full bg-teal-500/15 px-3 py-1 text-xs font-medium text-teal-200">
           Processed locally. No uploads.
         </p>
       </div>
