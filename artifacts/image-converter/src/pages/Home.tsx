@@ -48,6 +48,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { useSeo } from "@/hooks/use-seo";
 import {
   IMAGE_INPUT_ACCEPT,
   PDF_INPUT_ACCEPT,
@@ -764,6 +765,10 @@ function ToolSectionTitle({ title, count }: { title: string; count: number }) {
 }
 
 export default function Home() {
+  useSeo({
+    title: "Image Converter | Convert, Compress & Resize Images Online",
+    fullTitle: true,
+  });
   const [activeToolId, setActiveToolId] = useState<ToolId>(() => getInitialToolId());
   const [files, setFiles] = useState<File[]>([]);
   const [results, setResults] = useState<ProcessedAsset[]>([]);

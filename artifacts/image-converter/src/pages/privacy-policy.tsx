@@ -3,8 +3,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemedPageShell } from "@/components/ThemedPageShell";
 import { ThemedPanel } from "@/components/ThemedPanel";
+import { useSeo } from "@/hooks/use-seo";
 
 export function PrivacyPolicy() {
+  useSeo({
+    title: "Privacy Policy",
+    description: "How Image Converter handles your data and protects your privacy.",
+  });
   return (
     <ThemedPageShell>
       <div className="flex min-h-screen flex-col">

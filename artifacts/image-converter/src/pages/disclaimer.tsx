@@ -5,6 +5,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { ThemedPageShell } from "@/components/ThemedPageShell";
 import { ThemedPanel } from "@/components/ThemedPanel";
 import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useSeo } from "@/hooks/use-seo";
 
 const SECTIONS = [
   {
@@ -40,6 +41,7 @@ const SECTIONS = [
 ];
 
 export default function DisclaimerPage() {
+  useSeo({ title: "Disclaimer", description: "Disclaimer for the Image Converter service." });
   return (
     <ThemedPageShell>
       <div className="min-h-screen w-full flex flex-col">

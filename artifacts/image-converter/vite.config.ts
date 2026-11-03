@@ -16,6 +16,7 @@ if (Number.isNaN(parsedPort) || parsedPort <= 0) {
 
 const port = parsedPort;
 const basePath = process.env.BASE_PATH ?? "/";
+const apiTarget = process.env.API_PROXY_TARGET ?? "http://localhost:8080";
 
 export default defineConfig({
   base: basePath,
@@ -56,6 +57,14 @@ export default defineConfig({
     allowedHosts: true,
     fs: {
       strict: true,
+    },
+    // Proxy blog/admin API calls, uploaded images and SEO files to the Express
+    // API server (default http://localhost:8080) during development.
+    proxy: {
+      "/api": { target: apiTarget, changeOrigin: true },
+      "/uploads": { target: apiTarget, changeOrigin: true },
+      "/sitemap.xml": { target: apiTarget, changeOrigin: true },
+      "/robots.txt": { target: apiTarget, changeOrigin: true },
     },
   },
   preview: {

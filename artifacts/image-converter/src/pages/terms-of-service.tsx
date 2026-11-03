@@ -3,8 +3,13 @@ import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemedPageShell } from "@/components/ThemedPageShell";
 import { ThemedPanel } from "@/components/ThemedPanel";
+import { useSeo } from "@/hooks/use-seo";
 
 export function TermsOfService() {
+  useSeo({
+    title: "Terms of Service",
+    description: "The terms that govern your use of the Image Converter service.",
+  });
   return (
     <ThemedPageShell>
       <div className="flex min-h-screen flex-col">

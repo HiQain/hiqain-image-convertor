@@ -3,7 +3,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build as esbuild } from "esbuild";
 import esbuildPluginPino from "esbuild-plugin-pino";
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
+
+// Runtime dependencies that are kept external (not bundled) and therefore must
+// be installed where the built bundle runs. `mysql2` is the only one the blog
+// code uses; emitting it in dist/package.json lets a host run `npm install`
+// inside the uploaded dist folder (e.g. Hostinger's Node.js app build step).
+const RUNTIME_DEPENDENCIES = {
+  mysql2: "^3.11.0",
+};
 
 // Plugins (e.g. 'esbuild-plugin-pino') may use `require` to resolve dependencies
 globalThis.require = createRequire(import.meta.url);
@@ -118,6 +126,24 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
     `,
     },
   });
+
+  // Emit a minimal package.json so the dist folder is a self-contained,
+  // installable deployment unit (run `npm install` there to get mysql2).
+  await writeFile(
+    path.resolve(distDir, "package.json"),
+    JSON.stringify(
+      {
+        name: "image-converter-api",
+        private: true,
+        type: "module",
+        main: "index.mjs",
+        scripts: { start: "node index.mjs" },
+        dependencies: RUNTIME_DEPENDENCIES,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
 }
 
 buildAll().catch((err) => {

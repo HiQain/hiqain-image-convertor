@@ -9,6 +9,7 @@ import { CardContent, CardDescription, CardHeader, CardTitle } from "@/component
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useSeo } from "@/hooks/use-seo";
 
 type FormState = {
   name: string;
@@ -25,6 +26,10 @@ const INITIAL_FORM: FormState = {
 };
 
 export default function ContactPage() {
+  useSeo({
+    title: "Contact Us",
+    description: "Get in touch with the Image Converter team with questions or feedback.",
+  });
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
   const [submitted, setSubmitted] = useState(false);
 
