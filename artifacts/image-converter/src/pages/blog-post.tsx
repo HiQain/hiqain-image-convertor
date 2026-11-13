@@ -66,7 +66,7 @@ export function BlogPost() {
                 )}
 
                 <ThemedPanel>
-                  <article className="prose prose-lg dark:prose-invert max-w-none prose-img:rounded-xl prose-a:text-primary">
+                  <article className="prose prose-lg dark:prose-invert max-w-none prose-img:rounded-xl prose-a:text-primary [&_[style*='color']]:text-inherit! [&_[style*='background']]:bg-transparent!">
                     {data.is_html ? (
                       <div dangerouslySetInnerHTML={{ __html: data.post.content }} />
                     ) : (
