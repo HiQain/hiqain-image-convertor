@@ -4,6 +4,7 @@ import { LanguageBar } from "@/components/LanguageBar";
 
 const FOOTER_LINKS = [
   { href: "/", label: "Home" },
+  { href: "/about", label: "About Us" },
   { href: "/blog", label: "Blog" },
   { href: "/contact", label: "Contact Us" },
   { href: "/disclaimer", label: "Disclaimer" },

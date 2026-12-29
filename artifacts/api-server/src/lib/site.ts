@@ -12,6 +12,7 @@ export const DEFAULT_DESCRIPTION =
 
 export const PUBLIC_PAGE_PATHS = [
   "/",
+  "/about",
   "/blog",
   "/contact",
   "/disclaimer",

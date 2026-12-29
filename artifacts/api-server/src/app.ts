@@ -10,6 +10,8 @@ import seoRouter from "./routes/seo";
 import { logger } from "./lib/logger";
 import { loadSecretKey } from "./lib/auth";
 import { UPLOAD_DIR } from "./lib/images";
+import { PUBLIC_PAGE_PATHS } from "./lib/site";
+import { listPosts } from "./lib/blog-store";
 
 const app: Express = express();
 
@@ -86,8 +88,21 @@ if (SPA_DIST) {
   logger.info({ spaDist: SPA_DIST }, "Serving SPA from this folder");
   app.use(express.static(SPA_DIST));
   // SPA fallback: anything that is not an API/asset route returns index.html.
-  app.get(/^\/(?!api\/|uploads\/).*/, (_req, res) => {
-    res.sendFile(path.join(SPA_DIST, "index.html"));
+  // Unknown URLs still get the app (so the 404 screen shows) but with a real 404 status.
+  app.get(/^\/(?!api\/|uploads\/).*/, async (req, res, next) => {
+    try {
+      const route = req.path.replace(/\/+$/, "") || "/";
+      let known =
+        (PUBLIC_PAGE_PATHS as readonly string[]).includes(route) ||
+        route === "/admin" ||
+        route === "/admin/login";
+      if (!known && route.startsWith("/blog/")) {
+        known = (await listPosts()).some((post) => `/blog/${post.slug}` === route);
+      }
+      res.status(known ? 200 : 404).sendFile(path.join(SPA_DIST, "index.html"));
+    } catch (err) {
+      next(err);
+    }
   });
 } else {
   logger.warn(

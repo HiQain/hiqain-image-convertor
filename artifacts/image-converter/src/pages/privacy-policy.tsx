@@ -1,3 +1,4 @@
+import { Link } from "wouter";
 import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -5,64 +6,61 @@ import { ThemedPageShell } from "@/components/ThemedPageShell";
 import { ThemedPanel } from "@/components/ThemedPanel";
 import { useSeo } from "@/hooks/use-seo";
 
+const SECTIONS = [
+  {
+    title: 'Your files',
+    body: 'Images and PDFs you convert, compress, resize or edit are processed inside your own browser. The tools do not upload them to our servers.',
+  },
+  {
+    title: 'Information you give us',
+    body: 'If you contact us, we use the details you send only to answer you.',
+  },
+  {
+    title: 'Browser storage and translation',
+    body: 'We save your language choice in your browser. If you pick a language other than English, Google Translate is loaded to translate the page and may set its own cookies. Fonts are loaded from Google Fonts.',
+  },
+  {
+    title: 'Server logs',
+    body: 'Our web server and hosting provider may keep basic technical logs, such as the pages requested and the time, to keep the site running and prevent abuse.',
+  },
+  {
+    title: 'Advertising and cookies',
+    body: 'We may show ads through Google AdSense. Third-party vendors, including Google, use cookies to serve ads based on your earlier visits to this and other websites. Google advertising cookies let Google and its partners serve ads to you based on those visits.',
+  },
+  {
+    title: 'Changes',
+    body: 'If this policy changes, we update this page and the date above.',
+  },
+];
+
 export function PrivacyPolicy() {
-  useSeo({
-    title: "Privacy Policy",
-    description: "How Image Converter handles your data and protects your privacy.",
-  });
+  useSeo({ title: "Privacy Policy", description: "How Image Converter handles your files, cookies and advertising." });
   return (
     <ThemedPageShell>
       <div className="flex min-h-screen flex-col">
-      <PageHeader title="Privacy Policy" icon={ShieldCheck} />
-      <main className="flex-1 py-16 md:py-24">
-        <div className="container mx-auto max-w-4xl px-4">
-          <div className="mb-12">
-            <h1 className="mb-4 text-4xl font-bold tracking-tight">Privacy Policy</h1>
-            <p className="text-lg text-muted-foreground">
-              This is mock policy content for preview and layout purposes.
-            </p>
-          </div>
-
+        <PageHeader title="Privacy Policy" icon={ShieldCheck} />
+        <main className="container mx-auto max-w-4xl flex-1 px-4 py-10">
+          <p className="mb-8 text-lg text-muted-foreground">Last updated: December 29, 2026</p>
           <ThemedPanel className="space-y-8">
-            <section className="space-y-3">
-              <h2 className="text-2xl font-semibold">1. Information We Collect</h2>
-              <p className="text-muted-foreground">
-                We may collect basic account details, usage analytics, device information, and support
-                messages to improve the QR Code Generator experience. This placeholder text is mock
-                content and should be replaced with your approved legal policy.
-              </p>
-            </section>
-
-            <section className="space-y-3">
-              <h2 className="text-2xl font-semibold">2. How We Use Information</h2>
-              <p className="text-muted-foreground">
-                Example uses include operating the service, preventing abuse, responding to user
-                requests, and understanding feature usage. We may also use aggregated, non-identifying
-                metrics to improve reliability and performance.
-              </p>
-            </section>
-
-            <section className="space-y-3">
-              <h2 className="text-2xl font-semibold">3. Data Retention</h2>
-              <p className="text-muted-foreground">
-                We retain information only for as long as necessary to provide the service, comply with
-                legal obligations, and resolve disputes. Retention periods in this draft are illustrative
-                only and should be reviewed by your legal team.
-              </p>
-            </section>
-
-            <section className="space-y-3">
-              <h2 className="text-2xl font-semibold">4. Contact</h2>
-              <p className="text-muted-foreground">
-                For privacy-related questions, users can contact your company through the support
-                channels listed on your official website. Replace this section with your real contact
-                details before publishing.
-              </p>
-            </section>
+            {SECTIONS.map((section) => (
+              <section key={section.title} className="space-y-3">
+                <h2 className="text-2xl font-semibold">{section.title}</h2>
+                <p className="text-muted-foreground">{section.body}</p>
+              </section>
+            ))}
+            <p className="text-muted-foreground">
+              You can turn off personalised advertising in{" "}
+              <a className="underline" href="https://adssettings.google.com" target="_blank" rel="noreferrer">Google Ads Settings</a>, or visit{" "}
+              <a className="underline" href="https://www.aboutads.info" target="_blank" rel="noreferrer">aboutads.info</a>. See{" "}
+              <a className="underline" href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noreferrer">how Google uses data on partner sites</a>.
+            </p>
+            <p className="text-muted-foreground">
+              Questions? Reach us through the{" "}
+              <Link href="/contact" className="underline">Contact page</Link>.
+            </p>
           </ThemedPanel>
-        </div>
-      </main>
-      <SiteFooter />
+        </main>
+        <SiteFooter />
       </div>
     </ThemedPageShell>
   );

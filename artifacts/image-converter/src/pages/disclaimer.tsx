@@ -11,17 +11,17 @@ const SECTIONS = [
   {
     title: "General Information",
     body:
-      "The information and tools provided on Hiqain (hiqain.com) are for general informational and utility purposes only. We make no warranty of any kind, express or implied, about the completeness, accuracy, reliability, or suitability of the services provided.",
+      "The information and tools provided on Image Converter are for general informational and utility purposes only. We make no warranty of any kind, express or implied, about the completeness, accuracy, reliability, or suitability of the services provided.",
   },
   {
     title: "Tool Accuracy",
     body:
-      "While we strive to ensure our image compression tools produce accurate results, output file sizes may vary slightly based on image content, format, and compression settings. We recommend verifying the final file size before submission to government portals or official forms.",
+      "While we strive to ensure our image tools produce accurate results, output file sizes may vary slightly based on image content, format, and compression settings. We recommend verifying the final file size before submission to government portals or official forms.",
   },
   {
     title: "File Privacy",
     body:
-      "Files uploaded to Hiqain are processed on our servers and immediately deleted after the compression is complete. We do not store, share, or sell your uploaded images. However, you are responsible for the content of files you upload.",
+      "Files are processed in your browser and are not uploaded to our servers. You are responsible for the content of the files you process.",
   },
   {
     title: "Third-Party Links",
@@ -31,7 +31,7 @@ const SECTIONS = [
   {
     title: "Limitation of Liability",
     body:
-      "Hiqain shall not be liable for any direct, indirect, incidental, or consequential damages arising from the use or inability to use our services. Use of our tools is entirely at your own risk.",
+      "Image Converter shall not be liable for any direct, indirect, incidental, or consequential damages arising from the use or inability to use our services. Use of our tools is entirely at your own risk.",
   },
   {
     title: "Changes to This Disclaimer",

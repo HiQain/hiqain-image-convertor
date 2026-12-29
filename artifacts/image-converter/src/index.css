@@ -258,3 +258,8 @@
   .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
   .border.hover-elevate:not(.no-hover-interaction-elevate)::after { inset: -1px; }
 }
+/* Blog posts: keep wide content inside the screen on phones */
+article.prose { overflow-wrap: anywhere; min-width: 0; }
+article.prose :is(img, video, iframe) { max-width: 100%; height: auto; }
+article.prose :is(table, pre) { display: block; max-width: 100%; overflow-x: auto; }
+article.prose [style*="width"] { max-width: 100% !important; }
