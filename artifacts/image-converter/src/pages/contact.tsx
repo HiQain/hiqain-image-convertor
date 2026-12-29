@@ -18,6 +18,9 @@ type FormState = {
   message: string;
 };
 
+// Set VITE_CONTACT_EMAIL at build time to the inbox that should receive messages.
+const CONTACT_EMAIL: string = import.meta.env.VITE_CONTACT_EMAIL?.trim() ?? "";
+
 const INITIAL_FORM: FormState = {
   name: "",
   email: "",
@@ -41,7 +44,9 @@ export default function ContactPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitted(true);
-    setForm(INITIAL_FORM);
+    if (!CONTACT_EMAIL) return;
+    const body = `${form.message}\n\nFrom: ${form.name} (${form.email})`;
+    window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(form.subject)}&body=${encodeURIComponent(body)}`;
   }
 
   return (
@@ -62,8 +67,9 @@ export default function ContactPage() {
             <CardContent className="space-y-4">
               {submitted ? (
                 <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-                  Thanks for reaching out. Your message has been captured on this page and is ready
-                  for backend integration whenever you want to connect it to email or an API.
+                  {CONTACT_EMAIL
+                    ? `Your email app should open with the message. Press send there, or write to ${CONTACT_EMAIL}.`
+                    : "This form is not connected yet, so your message was not sent."}
                 </div>
               ) : null}
 
