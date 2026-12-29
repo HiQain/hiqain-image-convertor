@@ -49,6 +49,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useSeo } from "@/hooks/use-seo";
+import { Link, useLocation } from "wouter";
+import { TOOL_PAGES } from "@/lib/tool-pages";
 import {
   IMAGE_INPUT_ACCEPT,
   PDF_INPUT_ACCEPT,
@@ -565,7 +567,9 @@ const DEFAULT_TOOL_ID: ToolId = "image-compressor";
 function getInitialToolId(): ToolId {
   if (typeof window === "undefined") return DEFAULT_TOOL_ID;
 
-  const requestedTool = new URLSearchParams(window.location.search).get("tool");
+  const requestedTool =
+    /\/tools\/([a-z0-9-]+)\/?$/.exec(window.location.pathname)?.[1] ??
+    new URLSearchParams(window.location.search).get("tool");
   return TOOL_DEFINITIONS.some((tool) => tool.id === requestedTool)
     ? (requestedTool as ToolId)
     : DEFAULT_TOOL_ID;
@@ -765,8 +769,14 @@ function ToolSectionTitle({ title, count }: { title: string; count: number }) {
 }
 
 export default function Home() {
+  const [location, setLocation] = useLocation();
+  const toolPageId = /^\/tools\/([a-z0-9-]+)/.exec(location)?.[1];
+  const toolPage = toolPageId ? TOOL_PAGES[toolPageId] : undefined;
   useSeo({
-    title: "Image Converter | Convert, Compress & Resize Images Online",
+    title: toolPage
+      ? `${toolPage.name} | Image Converter`
+      : "Image Converter | Convert, Compress & Resize Images Online",
+    description: toolPage?.description,
     fullTitle: true,
   });
   const [activeToolId, setActiveToolId] = useState<ToolId>(() => getInitialToolId());
@@ -791,6 +801,13 @@ export default function Home() {
     [activeToolId],
   );
   const ToolIcon = activeTool.icon;
+  const guide = TOOL_PAGES[activeTool.id];
+
+  useEffect(() => {
+    if (toolPageId && toolPageId !== activeToolId && TOOL_PAGES[toolPageId]) {
+      resetWorkspace(toolPageId as ToolId);
+    }
+  }, [toolPageId]);
 
   useEffect(() => {
     setIsThemeReady(true);
@@ -846,9 +863,7 @@ export default function Home() {
     setWatermarkImageFile(null);
     setOptions(createDefaultOptions(toolId));
     if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tool", toolId);
-      window.history.replaceState({}, "", `${url.pathname}${url.search}`);
+      setLocation(`/tools/${toolId}`, { replace: true });
     }
 
     requestAnimationFrame(() => {
@@ -1077,7 +1092,11 @@ export default function Home() {
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h1 className={`text-xl font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>Image Converter</h1>
+              {toolPage ? (
+                <p className={`text-xl font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>Image Converter</p>
+              ) : (
+                <h1 className={`text-xl font-semibold ${isDarkTheme ? "text-white" : "text-slate-900"}`}>Image Converter</h1>
+              )}
             </div>
           </div>
 
@@ -1201,7 +1220,11 @@ export default function Home() {
                 </div>
                 <div>
                   <p className={`text-xs uppercase tracking-[0.28em] ${accentClass}`}>{activeTool.category}</p>
-                  <h2 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h2>
+                  {toolPage ? (
+                    <h1 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h1>
+                  ) : (
+                    <h2 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h2>
+                  )}
                   <p className={`mt-2 max-w-2xl text-sm leading-6 ${bodyClass}`}>{activeTool.description}</p>
                 </div>
               </div>
@@ -2143,6 +2166,30 @@ export default function Home() {
             );
           })}
         </section>
+        {guide && (
+          <section className={`mt-10 rounded-[32px] border p-6 ${shellPanelClass}`}>
+            <h2 className={`text-2xl font-semibold ${titleClass}`}>How to use {activeTool.name}</h2>
+            <p className={`mt-3 text-sm leading-6 ${bodyClass}`}>{guide.intro}</p>
+            <ol className={`mt-3 list-decimal pl-5 text-sm leading-6 ${bodyClass}`}>
+              {guide.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            {guide.faq.map(([question, answer]) => (
+              <div key={question} className="mt-5">
+                <h3 className={`font-semibold ${titleClass}`}>{question}</h3>
+                <p className={`mt-1 text-sm leading-6 ${bodyClass}`}>{answer}</p>
+              </div>
+            ))}
+            <nav aria-label="All tools" className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {Object.entries(TOOL_PAGES).map(([id, page]) => (
+                <Link key={id} href={`/tools/${id}`} className={`underline underline-offset-4 ${bodyClass}`}>
+                  {page.name}
+                </Link>
+              ))}
+            </nav>
+          </section>
+        )}
       </main>
 
       <SiteFooter />

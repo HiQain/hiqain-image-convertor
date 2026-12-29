@@ -10,8 +10,7 @@ import seoRouter from "./routes/seo";
 import { logger } from "./lib/logger";
 import { loadSecretKey } from "./lib/auth";
 import { UPLOAD_DIR } from "./lib/images";
-import { PUBLIC_PAGE_PATHS } from "./lib/site";
-import { listPosts } from "./lib/blog-store";
+import { renderPage } from "./lib/page-html";
 
 const app: Express = express();
 
@@ -86,20 +85,17 @@ const SPA_DIST = resolveSpaDist();
 
 if (SPA_DIST) {
   logger.info({ spaDist: SPA_DIST }, "Serving SPA from this folder");
-  app.use(express.static(SPA_DIST));
-  // SPA fallback: anything that is not an API/asset route returns index.html.
-  // Unknown URLs still get the app (so the 404 screen shows) but with a real 404 status.
-  app.get(/^\/(?!api\/|uploads\/).*/, async (req, res, next) => {
+  app.use(express.static(SPA_DIST, { index: false, redirect: false }));
+  // Every page URL gets its own title, canonical and text; unknown URLs get a real 404.
+  app.get(/^\/(?!api(?:\/|$)|uploads\/).*/, async (req, res, next) => {
     try {
-      const route = req.path.replace(/\/+$/, "") || "/";
-      let known =
-        (PUBLIC_PAGE_PATHS as readonly string[]).includes(route) ||
-        route === "/admin" ||
-        route === "/admin/login";
-      if (!known && route.startsWith("/blog/")) {
-        known = (await listPosts()).some((post) => `/blog/${post.slug}` === route);
+      if (req.path.length > 1 && req.path.endsWith("/")) {
+        const clean = req.path.replace(/\/+$/, "").replace(/^\/+/, "/");
+        res.redirect(301, (clean || "/") + req.originalUrl.slice(req.path.length));
+        return;
       }
-      res.status(known ? 200 : 404).sendFile(path.join(SPA_DIST, "index.html"));
+      const page = await renderPage(path.join(SPA_DIST, "index.html"), req.path);
+      res.status(page.status).type("html").send(page.html);
     } catch (err) {
       next(err);
     }

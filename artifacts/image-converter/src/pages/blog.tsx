@@ -24,8 +24,8 @@ export function Blog() {
   return (
     <ThemedPageShell>
       <div className="flex min-h-screen flex-col">
-        <PageHeader title="Blog" icon={Newspaper} />
-        <main className="flex-1 py-16 md:py-24">
+        <PageHeader title="Blog" icon={Newspaper} asTitle={false} />
+        <main className="min-h-screen flex-1 py-16 md:py-24">
           <div className="container mx-auto max-w-5xl px-4">
             <div className="mb-12">
               <h1 className="mb-4 text-4xl font-bold tracking-tight">Blog</h1>
@@ -46,12 +46,13 @@ export function Blog() {
             )}
 
             <div className="grid gap-6">
-              {posts?.map((post) => (
+              {posts?.map((post, index) => (
                 <Link key={post.id} href={`/blog/${post.slug}`} className="block">
                   <ThemedPanel className="p-6 transition-transform hover:-translate-y-0.5 md:p-8">
                     {post.image && (
                       <img
                         src={imageUrl(post.image)}
+                        loading={index === 0 ? "eager" : "lazy"}
                         alt={post.title}
                         className="mb-5 h-56 w-full rounded-xl object-cover"
                       />

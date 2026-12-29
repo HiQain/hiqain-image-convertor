@@ -28,8 +28,8 @@ export function BlogPost() {
   return (
     <ThemedPageShell>
       <div className="flex min-h-screen flex-col">
-        <PageHeader title="Blog" icon={Newspaper} />
-        <main className="flex-1 py-16 md:py-24">
+        <PageHeader title="Blog" icon={Newspaper} asTitle={false} />
+        <main className="min-h-screen flex-1 py-16 md:py-24">
           <div className="container mx-auto max-w-3xl px-4">
             <Link href="/blog" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
               <ArrowLeft className="h-4 w-4" /> Back to Blog

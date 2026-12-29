@@ -7,9 +7,12 @@ import { Button } from "@/components/ui/button";
 type PageHeaderProps = {
   title: string;
   icon: ComponentType<{ className?: string }>;
+  /** False when the page has its own H1. */
+  asTitle?: boolean;
 };
 
-export function PageHeader({ title, icon: Icon }: PageHeaderProps) {
+export function PageHeader({ title, icon: Icon, asTitle = true }: PageHeaderProps) {
+  const Title = asTitle ? "h1" : "p";
   const { theme } = useTheme();
   const isDarkTheme = theme !== "light";
 
@@ -28,9 +31,9 @@ export function PageHeader({ title, icon: Icon }: PageHeaderProps) {
           >
             <Icon className="h-5 w-5" />
           </div>
-          <h1 className={`text-lg font-bold tracking-tight sm:text-xl ${isDarkTheme ? "text-white" : "text-slate-900"}`}>
+          <Title className={`text-lg font-bold tracking-tight sm:text-xl ${isDarkTheme ? "text-white" : "text-slate-900"}`}>
             {title}
-          </h1>
+          </Title>
         </div>
 
         <Link href="/">

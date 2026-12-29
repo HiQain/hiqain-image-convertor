@@ -4,7 +4,7 @@
  * meta tags match what the validator renders server-side.
  */
 
-export const DEFAULT_SITE_URL = "https://imageconverter.hiqain.com";
+export const DEFAULT_SITE_URL = "https://imgsconverter.com";
 export const SITE_NAME = "Image Converter";
 export const DEFAULT_DESCRIPTION =
   "Image Converter is a privacy-first, in-browser toolkit to convert, compress, resize, and edit " +

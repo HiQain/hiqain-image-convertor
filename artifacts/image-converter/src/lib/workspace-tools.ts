@@ -1,11 +1,14 @@
-import JSZip from "jszip";
-import { PDFDocument } from "pdf-lib";
-import * as pdfjsLib from "pdfjs-dist";
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  "pdfjs-dist/build/pdf.worker.min.mjs",
-  import.meta.url,
-).toString();
+// PDF and ZIP libraries are large, so they are fetched only when a tool needs them.
+const loadZip = async () => (await import("jszip")).default;
+const loadPdfLib = () => import("pdf-lib");
+async function loadPdfJs() {
+  const pdfjsLib = await import("pdfjs-dist");
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+    "pdfjs-dist/build/pdf.worker.min.mjs",
+    import.meta.url,
+  ).toString();
+  return pdfjsLib;
+}
 
 export type ImageMimeType =
   | "image/png"
@@ -753,13 +756,14 @@ export function base64ToBlob(input: string) {
 }
 
 export async function createPdfFromImages(files: File[]) {
+  const { PDFDocument } = await loadPdfLib();
   const pdf = await PDFDocument.create();
 
   for (const file of files) {
     let imageBytes: ArrayBuffer;
     let image:
-      | Awaited<ReturnType<PDFDocument["embedPng"]>>
-      | Awaited<ReturnType<PDFDocument["embedJpg"]>>;
+      | Awaited<ReturnType<import("pdf-lib").PDFDocument["embedPng"]>>
+      | Awaited<ReturnType<import("pdf-lib").PDFDocument["embedJpg"]>>;
 
     if (file.type === "image/png") {
       imageBytes = await file.arrayBuffer();
@@ -794,6 +798,7 @@ export async function createPdfFromImages(files: File[]) {
 }
 
 export async function mergePdfs(files: File[]) {
+  const { PDFDocument } = await loadPdfLib();
   const merged = await PDFDocument.create();
 
   for (const file of files) {
@@ -837,8 +842,10 @@ function parsePageRanges(input: string, totalPages: number) {
 }
 
 export async function splitPdf(file: File, pageRanges: string) {
+  const { PDFDocument } = await loadPdfLib();
   const source = await PDFDocument.load(await file.arrayBuffer());
   const groups = parsePageRanges(pageRanges, source.getPageCount());
+  const JSZip = await loadZip();
   const zip = new JSZip();
 
   for (let i = 0; i < groups.length; i++) {
@@ -866,6 +873,7 @@ export async function renderPdfToImages(
   quality: number,
   scale = 2,
 ) {
+  const pdfjsLib = await loadPdfJs();
   const loadingTask = pdfjsLib.getDocument({ data: await file.arrayBuffer() });
   const pdf = await loadingTask.promise;
   const results: ProcessedAsset[] = [];
@@ -901,6 +909,7 @@ export async function renderPdfToImages(
 }
 
 export async function compressPdf(file: File, quality: number) {
+  const { PDFDocument } = await loadPdfLib();
   const normalizedQuality = clamp(quality, 1, 100);
   const renderScale = clamp(0.6 + (normalizedQuality / 100) * 1.0, 0.6, 1.6);
   const pages = await renderPdfToImages(file, "image/jpeg", normalizedQuality, renderScale);
@@ -942,6 +951,7 @@ export async function compressPdf(file: File, quality: number) {
 }
 
 export async function createZipFromAssets(assets: ProcessedAsset[], zipName: string) {
+  const JSZip = await loadZip();
   const zip = new JSZip();
   assets.forEach((asset) => {
     zip.file(asset.name, asset.blob);
