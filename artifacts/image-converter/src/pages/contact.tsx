@@ -62,7 +62,11 @@ export default function ContactPage() {
                 <MessageSquare className="h-5 w-5 text-primary" />
                 <CardTitle>Contact form</CardTitle>
               </div>
-              <CardDescription>Fill out the form below and submit your message.</CardDescription>
+              <CardDescription>
+                {CONTACT_EMAIL
+                  ? "Fill out the form below and submit your message."
+                  : "Images Converter is an Enzosoft application."}
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               {submitted ? (
@@ -73,6 +77,15 @@ export default function ContactPage() {
                 </div>
               ) : null}
 
+              {!CONTACT_EMAIL ? (
+                <p className="text-sm leading-6">
+                  For questions, feedback or problem reports about this tool, contact our team through{" "}
+                  <a href="https://enzosoft.com/" target="_blank" rel="noreferrer" className="font-medium text-primary underline">
+                    enzosoft.com
+                  </a>
+                  . Please include the name of the tool you were using.
+                </p>
+              ) : (
               <form className="space-y-4" onSubmit={handleSubmit}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
@@ -125,6 +138,7 @@ export default function ContactPage() {
                   Send message
                 </Button>
               </form>
+              )}
             </CardContent>
           </ThemedPanel>
         </div>
