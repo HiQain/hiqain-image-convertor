@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
+import { CONVERT_PAGES } from "@/lib/convert-pages";
 
 const AboutPage = lazy(() => import("./pages/about").then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() => import("./pages/contact"));
@@ -28,7 +29,7 @@ const queryClient = new QueryClient({
 function Router() {
   const [location] = useLocation();
   // One Home instance for "/" and every tool page, so switching tools keeps its state.
-  if (location === "/" || location.startsWith("/tools/")) return <Home />;
+  if (location === "/" || location.startsWith("/tools/") || Object.hasOwn(CONVERT_PAGES, location.slice(1))) return <Home />;
 
   return (
     <Suspense fallback={<div className="min-h-screen" />}>

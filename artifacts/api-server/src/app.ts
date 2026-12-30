@@ -11,6 +11,9 @@ import { logger } from "./lib/logger";
 import { loadSecretKey } from "./lib/auth";
 import { UPLOAD_DIR } from "./lib/images";
 import { renderPage } from "./lib/page-html";
+import { isSpamUrl } from "./lib/spam-urls";
+import { CONVERT_PAGES } from "../../image-converter/src/lib/convert-pages";
+import { OLD_URLS } from "./lib/old-urls";
 
 const app: Express = express();
 
@@ -89,6 +92,20 @@ if (SPA_DIST) {
   // Every page URL gets its own title, canonical and text; unknown URLs get a real 404.
   app.get(/^\/(?!api(?:\/|$)|uploads\/).*/, async (req, res, next) => {
     try {
+      // Old spam addresses are gone for good: answer 410 directly, without a redirect first.
+      const bare = req.path.replace(/(.)\/+$/, "$1");
+      if (isSpamUrl(bare, req.query as Record<string, unknown>)) {
+        const gone = await renderPage(path.join(SPA_DIST, "index.html"), "/410-gone");
+        res.status(410).type("html").send(gone.html);
+        return;
+      }
+      const lower = bare.toLowerCase();
+      // Conversion pages have one lowercase address.
+      const moved = OLD_URLS[lower] ?? (bare !== lower && Object.hasOwn(CONVERT_PAGES, lower.slice(1)) ? lower : undefined);
+      if (moved) {
+        res.redirect(301, moved + req.originalUrl.slice(req.path.length));
+        return;
+      }
       if (req.path.length > 1 && req.path.endsWith("/")) {
         const clean = req.path.replace(/\/+$/, "").replace(/^\/+/, "/");
         res.redirect(301, (clean || "/") + req.originalUrl.slice(req.path.length));

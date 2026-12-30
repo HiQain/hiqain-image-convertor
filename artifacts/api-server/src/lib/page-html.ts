@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { TOOL_PAGES } from "../../../image-converter/src/lib/tool-pages";
+import { CONVERT_PAGES } from "../../../image-converter/src/lib/convert-pages";
 import { DEFAULT_DESCRIPTION, getPublicBaseUrl, SITE_NAME } from "./site";
 import { listPosts } from "./blog-store";
 
@@ -24,6 +25,8 @@ const short = (v: string) => {
 const toolLinks = () =>
   `<nav><ul>${Object.entries(TOOL_PAGES)
     .map(([id, t]) => `<li><a href="/tools/${id}">${escapeHtml(t.name)}</a></li>`)
+    .join("")}</ul><ul>${Object.entries(CONVERT_PAGES)
+    .map(([id, t]) => `<li><a href="/${id}">${escapeHtml(t.name)}</a></li>`)
     .join("")}</ul><a href="/about">About</a> <a href="/blog">Blog</a> <a href="/privacy-policy">Privacy Policy</a></nav>`;
 
 let template: { path: string; html: string } | undefined;
@@ -41,8 +44,9 @@ export async function renderPage(indexPath: string, route: string): Promise<{ st
 
   const tool = /^\/tools\/([a-z0-9-]+)$/.exec(route)?.[1];
   const slug = /^\/blog\/([^/]+)$/.exec(route)?.[1];
-  if (tool && Object.hasOwn(TOOL_PAGES, tool)) {
-    const page = TOOL_PAGES[tool]!;
+  const convert = Object.hasOwn(CONVERT_PAGES, route.slice(1)) ? CONVERT_PAGES[route.slice(1)] : undefined;
+  if (convert || (tool && Object.hasOwn(TOOL_PAGES, tool))) {
+    const page = convert ?? TOOL_PAGES[tool!]!;
     h1 = page.name;
     title = `${page.name} | ${SITE_NAME}`;
     description = page.description;

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { TOOL_PAGES } from "../../../image-converter/src/lib/tool-pages";
+import { CONVERT_PAGES } from "../../../image-converter/src/lib/convert-pages";
 import { listPosts } from "../lib/blog-store";
 import { getPublicBaseUrl, PUBLIC_PAGE_PATHS } from "../lib/site";
 
@@ -33,6 +34,10 @@ router.get("/sitemap.xml", async (_req, res, next) => {
 
     for (const id of Object.keys(TOOL_PAGES)) {
       entries.push({ path: `/tools/${id}`, lastmod: today, changefreq: "monthly", priority: "0.7" });
+    }
+
+    for (const id of Object.keys(CONVERT_PAGES)) {
+      entries.push({ path: `/${id}`, lastmod: today, changefreq: "monthly", priority: "0.8" });
     }
 
     for (const post of await listPosts()) {

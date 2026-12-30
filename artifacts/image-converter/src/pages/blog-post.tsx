@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ThemedPanel } from "@/components/ThemedPanel";
 import { ThemedPageShell } from "@/components/ThemedPageShell";
-import { fetchPost, imageUrl, type PostDetail } from "@/lib/blog-api";
+import { fetchPost, fetchPosts, imageUrl, type PostDetail } from "@/lib/blog-api";
 import { useSeo } from "@/hooks/use-seo";
 
 export function BlogPost() {
@@ -17,6 +17,12 @@ export function BlogPost() {
     queryFn: () => fetchPost(slug),
     enabled: Boolean(slug),
   });
+
+  const { data: allPosts } = useQuery({
+    queryKey: ["/api/posts"],
+    queryFn: fetchPosts,
+  });
+  const recent = (allPosts ?? []).filter((p) => p.slug !== slug).slice(0, 5);
 
   useSeo({
     title: data?.post.title ?? "Blog",
@@ -30,7 +36,8 @@ export function BlogPost() {
       <div className="flex min-h-screen flex-col">
         <PageHeader title="Blog" icon={Newspaper} asTitle={false} />
         <main className="min-h-screen flex-1 py-16 md:py-24">
-          <div className="container mx-auto max-w-3xl px-4">
+          <div className="container mx-auto grid max-w-6xl gap-10 px-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="min-w-0">
             <Link href="/blog" className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline">
               <ArrowLeft className="h-4 w-4" /> Back to Blog
             </Link>
@@ -61,7 +68,7 @@ export function BlogPost() {
                   <img
                     src={imageUrl(data.post.image)}
                     alt={data.post.title}
-                    className="mb-8 w-full rounded-2xl object-cover"
+                    className="mb-8 max-h-[400px] w-full rounded-2xl object-cover"
                   />
                 )}
 
@@ -105,6 +112,28 @@ export function BlogPost() {
                   </nav>
                 )}
               </>
+            )}
+            </div>
+
+            {recent.length > 0 && (
+              <aside className="h-fit rounded-2xl border border-border bg-card p-5 lg:sticky lg:top-24" aria-label="Recent blogs">
+                <h2 className="mb-4 text-lg font-semibold">Recent Blogs</h2>
+                <ul className="space-y-4">
+                  {recent.map((post) => (
+                    <li key={post.slug}>
+                      <Link href={`/blog/${post.slug}`} className="group flex items-start gap-3">
+                        {post.image && (
+                          <img src={imageUrl(post.image)} alt="" loading="lazy" className="h-14 w-20 shrink-0 rounded-lg object-cover" />
+                        )}
+                        <span className="min-w-0">
+                          <span className="line-clamp-2 text-sm font-medium group-hover:text-primary">{post.title}</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">{post.display_date}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
             )}
           </div>
         </main>

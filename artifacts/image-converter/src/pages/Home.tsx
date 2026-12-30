@@ -51,6 +51,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useSeo } from "@/hooks/use-seo";
 import { Link, useLocation } from "wouter";
 import { TOOL_PAGES } from "@/lib/tool-pages";
+import { CONVERT_PAGES } from "@/lib/convert-pages";
 import {
   IMAGE_INPUT_ACCEPT,
   PDF_INPUT_ACCEPT,
@@ -568,11 +569,18 @@ function getInitialToolId(): ToolId {
   if (typeof window === "undefined") return DEFAULT_TOOL_ID;
 
   const requestedTool =
+    CONVERT_PAGES[window.location.pathname.slice(1)]?.tool ??
     /\/tools\/([a-z0-9-]+)\/?$/.exec(window.location.pathname)?.[1] ??
     new URLSearchParams(window.location.search).get("tool");
   return TOOL_DEFINITIONS.some((tool) => tool.id === requestedTool)
     ? (requestedTool as ToolId)
     : DEFAULT_TOOL_ID;
+}
+
+function createConvertOptions(slug: string, toolId: ToolId): WorkspaceOptions {
+  const options = createDefaultOptions(toolId);
+  const output = CONVERT_PAGES[slug]?.output;
+  return output ? { ...options, outputFormat: output } : options;
 }
 
 const CATEGORY_META: Record<
@@ -597,7 +605,6 @@ function resolveOutputFormat(toolId: ToolId, options: WorkspaceOptions): ImageMi
 
 function buildImageOptions(toolId: ToolId, options: WorkspaceOptions, file: File) {
   const shouldResize =
-    toolId === "image-converter" ||
     toolId === "image-resizer" ||
     toolId === "social-media-resizer" ||
     toolId === "svg-to-png" ||
@@ -771,7 +778,9 @@ function ToolSectionTitle({ title, count }: { title: string; count: number }) {
 export default function Home() {
   const [location, setLocation] = useLocation();
   const toolPageId = /^\/tools\/([a-z0-9-]+)/.exec(location)?.[1];
-  const toolPage = toolPageId ? TOOL_PAGES[toolPageId] : undefined;
+  const convertSlug = location.slice(1);
+  const convertPage = CONVERT_PAGES[convertSlug];
+  const toolPage = convertPage ?? (toolPageId ? TOOL_PAGES[toolPageId] : undefined);
   useSeo({
     title: toolPage
       ? `${toolPage.name} | Image Converter`
@@ -784,7 +793,9 @@ export default function Home() {
   const [results, setResults] = useState<ProcessedAsset[]>([]);
   const [textInput, setTextInput] = useState("");
   const [textResult, setTextResult] = useState("");
-  const [options, setOptions] = useState<WorkspaceOptions>(() => createDefaultOptions(getInitialToolId()));
+  const [options, setOptions] = useState<WorkspaceOptions>(() =>
+    createConvertOptions(window.location.pathname.slice(1), getInitialToolId()),
+  );
   const [isProcessing, setIsProcessing] = useState(false);
   const [palette, setPalette] = useState<PaletteColor[]>([]);
   const [sampledColor, setSampledColor] = useState<{ hex: string; rgb: string } | null>(null);
@@ -801,13 +812,25 @@ export default function Home() {
     [activeToolId],
   );
   const ToolIcon = activeTool.icon;
-  const guide = TOOL_PAGES[activeTool.id];
+  const guide = convertPage ?? TOOL_PAGES[activeTool.id];
+  const heading = convertPage?.name ?? activeTool.name;
 
   useEffect(() => {
     if (toolPageId && toolPageId !== activeToolId && TOOL_PAGES[toolPageId]) {
       resetWorkspace(toolPageId as ToolId);
     }
   }, [toolPageId]);
+
+  // Moving to a conversion page from a link: open its tool with its format chosen.
+  useEffect(() => {
+    if (!convertPage) return;
+    setActiveToolId(convertPage.tool);
+    setFiles([]);
+    setResults([]);
+    setTextResult("");
+    setOptions(createConvertOptions(convertSlug, convertPage.tool));
+    window.scrollTo({ top: 0 });
+  }, [convertSlug]);
 
   useEffect(() => {
     setIsThemeReady(true);
@@ -1221,11 +1244,11 @@ export default function Home() {
                 <div>
                   <p className={`text-xs uppercase tracking-[0.28em] ${accentClass}`}>{activeTool.category}</p>
                   {toolPage ? (
-                    <h1 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h1>
+                    <h1 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{heading}</h1>
                   ) : (
                     <h2 className={`mt-2 text-3xl font-semibold ${titleClass}`}>{activeTool.name}</h2>
                   )}
-                  <p className={`mt-2 max-w-2xl text-sm leading-6 ${bodyClass}`}>{activeTool.description}</p>
+                  <p className={`mt-2 max-w-2xl text-sm leading-6 ${bodyClass}`}>{convertPage?.description ?? activeTool.description}</p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1377,7 +1400,8 @@ export default function Home() {
                       <Label className={labelClass}>Width</Label>
                       <Input
                         type="number"
-                        value={options.width}
+                        value={activeToolId === "image-converter" && !options.resizeEnabled ? "" : options.width}
+                        placeholder="Original"
                         onChange={(event) =>
                           setOptions((current) => ({
                             ...current,
@@ -1399,7 +1423,8 @@ export default function Home() {
                       <Label className={labelClass}>Height</Label>
                       <Input
                         type="number"
-                        value={options.height}
+                        value={activeToolId === "image-converter" && !options.resizeEnabled ? "" : options.height}
+                        placeholder="Original"
                         onChange={(event) =>
                           setOptions((current) => ({
                             ...current,
@@ -2168,7 +2193,7 @@ export default function Home() {
         </section>
         {guide && (
           <section className={`mt-10 rounded-[32px] border p-6 ${shellPanelClass}`}>
-            <h2 className={`text-2xl font-semibold ${titleClass}`}>How to use {activeTool.name}</h2>
+            <h2 className={`text-2xl font-semibold ${titleClass}`}>How to use {heading}</h2>
             <p className={`mt-3 text-sm leading-6 ${bodyClass}`}>{guide.intro}</p>
             <ol className={`mt-3 list-decimal pl-5 text-sm leading-6 ${bodyClass}`}>
               {guide.steps.map((step) => (
@@ -2184,6 +2209,13 @@ export default function Home() {
             <nav aria-label="All tools" className="mt-8 flex flex-wrap gap-x-4 gap-y-2 text-sm">
               {Object.entries(TOOL_PAGES).map(([id, page]) => (
                 <Link key={id} href={`/tools/${id}`} className={`underline underline-offset-4 ${bodyClass}`}>
+                  {page.name}
+                </Link>
+              ))}
+            </nav>
+            <nav aria-label="Popular conversions" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              {Object.entries(CONVERT_PAGES).map(([id, page]) => (
+                <Link key={id} href={`/${id}`} className={`underline underline-offset-4 ${bodyClass}`}>
                   {page.name}
                 </Link>
               ))}
